@@ -12,22 +12,25 @@ export const FIVE_CHARS = () => CHARS.filter((c) => c.rarity === 5 && !c.dist);
 export const FIVE_WEAPONS = () => WEAPONS.filter((w) => w.rarity === 5);
 export const charsOfEl = (el: El, r: number) => CHARS.filter((c) => c.el === el && c.rarity === r && !c.dist);
 export const ELS_WITH_5 = () => ELS.filter((e) => charsOfEl(e, 5).length > 0);
+// 祈願に出る★4キャラ（配布キャラは出ない）
+export const FOUR_CHARS = () => CHARS.filter((c) => c.rarity === 4 && !c.dist);
 export function beg() { const G: any = S.gacha; G.beg ||= { sel: "", n: 0, done: false }; return G.beg as { sel: string; n: number; done: boolean }; }
 export interface GSel { el: El; target: Partial<Record<El, string>>; weapon: string; fate: number; month: string; sandBought: number }
 export function gsel(): GSel {
   const G: any = S.gacha;
   G.sel ||= { el: "fire", target: {}, weapon: "", fate: 0, month: "", sandBought: 0 };
   for (const e of ELS_WITH_5()) if (!G.sel.target[e]) G.sel.target[e] = charsOfEl(e, 5)[0].id;
-  if (!G.sel.weapon) G.sel.weapon = FIVE_WEAPONS()[0].id;
-  if (!ELS_WITH_5().includes(G.sel.el)) G.sel.el = ELS_WITH_5()[0];
+  if (!G.sel.weapon && FIVE_WEAPONS().length) G.sel.weapon = FIVE_WEAPONS()[0].id;
+  if (ELS_WITH_5().length && !ELS_WITH_5().includes(G.sel.el)) G.sel.el = ELS_WITH_5()[0];
   return G.sel;
 }
 export const BANNER_INFO: Record<BannerId, { name: string; ticket: string; desc: string }> = {
   beginner: { name: "はじめての願い", ticket: "ticket_s", desc: "最大50回。50回以内に、自分で選んだ★5キャラが必ず1人手に入る！" },
-  char: { name: "キャラ祈願", ticket: "ticket_g", desc: "元素ごとの祈願。キャラクターと★3武器だけが出る。欲しい★5キャラを指定できて、すり抜けたら次の★5は必ず指定キャラ！" },
+  char: { name: "キャラ祈願", ticket: "ticket_g", desc: "キャラクターの祈願。いまは★4キャラ（ミオ・ルガ・ヨウタ・キョウカ）が登場。★5キャラはまだいないので、★5の枠は★4キャラになります。★3は武器がまだないため、自動で星砂15個に変わります。10回に1回は必ず★4以上！" },
   weapon: { name: "武器祈願", ticket: "ticket_g", desc: "武器だけが出る。欲しい★5武器を指定できる。すり抜けは最大2回まで、3回目の★5は必ず指定武器！" },
 };
-export interface Pull { kind: "char" | "weapon"; id: string; rarity: number; isNew?: boolean; cons?: number; dust: number; sand?: number; lost?: boolean }
+export interface Pull { kind: "char" | "weapon"; id: string; rarity: number; isNew?: boolean; cons?: number; dust: number; sand?: number; lost?: boolean; conv?: boolean }
+const WEAPONS_OFF = true;
 const rnd = () => Math.random();
 const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
 function rate5(b: BannerId, p: number) { if (b === "beginner") return p >= BEGINNER_MAX ? 1 : 0.006 + (p >= 30 ? (p - 29) * 0.04 : 0); if (b === "weapon") return p >= 80 ? 1 : p >= 63 ? 0.007 + (p - 62) * 0.07 : 0.007; return p >= 90 ? 1 : p >= 74 ? 0.006 + (p - 73) * 0.06 : 0.006; }
@@ -37,6 +40,8 @@ export function pull(b: BannerId): Pull {
   let rarity = 3;
   if (rnd() < rate5(b, G.p5[b])) rarity = 5; else if (G.p4[b] >= 10 || rnd() < (b === "weapon" ? 0.06 : 0.051)) rarity = 4;
   let kind: "char" | "weapon" = "weapon", id = "", lost = false;
+  // ★5キャラがまだいない間は、★5の枠は★4キャラになる
+  if (rarity === 5 && b === "char" && !FIVE_CHARS().length) { G.p5[b] = 0; rarity = 4; }
   if (rarity === 5) {
     G.p5[b] = 0;
     if (b === "beginner") { id = beg().sel; kind = "char"; beg().done = true; }
@@ -51,10 +56,11 @@ export function pull(b: BannerId): Pull {
   } else if (rarity === 4) {
     G.p4[b] = 0;
     if (b === "weapon") id = pick(WEAPONS.filter((w) => w.rarity === 4)).id;
-    else { kind = "char"; const mine = b === "char" ? charsOfEl(sel.el, 4) : []; id = mine.length && rnd() < 0.5 ? pick(mine).id : pick(CHARS.filter((c) => c.rarity === 4)).id; }
+    else { kind = "char"; const mine = b === "char" && ELS_WITH_5().length ? charsOfEl(sel.el, 4) : []; id = mine.length && rnd() < 0.5 ? pick(mine).id : pick(FOUR_CHARS()).id; }
   } else id = pick(WEAPONS.filter((w) => w.rarity === 3)).id;
   const res: Pull = { kind, id, rarity, dust: 0, lost };
   if (kind === "char") { const r = addChar(id); res.isNew = r.isNew; res.cons = r.cons; if (!r.isNew) res.dust = rarity === 5 ? (r.cons < 0 ? 25 : 10) : r.cons < 0 ? 5 : 2; }
+  else if (rarity === 3 && WEAPONS_OFF) { res.sand = 15; res.conv = true; } // 武器がまだないので、★3は自動で星砂（最大15個）に変わる
   else { newWeapon(id); if (rarity === 3) res.sand = 15; else res.dust = rarity === 5 ? 10 : 2; }
   if (res.dust) addItem("dust", res.dust); if (res.sand) addItem("sand", res.sand);
   G.hist.unshift({ t: Date.now(), b, id, r: rarity }); if (G.hist.length > 200) G.hist.length = 200;

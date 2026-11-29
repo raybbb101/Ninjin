@@ -9,7 +9,7 @@ import { applyHit, updateEnemy, reactBase, type Hit } from "./combat";
 import * as KIT from "./kits";
 import * as KIT2 from "./kits2";
 import { worldElement, updateWorldFx } from "./worldfx";
-import { S, persist, markDirty, addItem, has } from "./state";
+import { S, persist, markDirty, addItem, has, MODE } from "./state";
 import { initWorld, POIS, byId, START, type Poi } from "../world/worldgen";
 import { heightAt, regionAt, SEA, HALF } from "../world/terrain";
 import { EL_INFO, type DmgEl } from "../data/elements";
@@ -454,7 +454,7 @@ export class Game {
     if (this.role === "host") this.net?.send({ t: "arenaOut" });
     this.player.pos.copy(A.ret); this.player.mode = "ground"; this.camT.copy(this.player.pos);
     KIT.resetKits(this);
-    if (this.trial || this.training) { this.trial = null; this.training = null; this.members = []; this.buildParty(); }
+    if (this.trial || this.training) { this.trial = null; this.training = null; MODE.training = false; this.members = []; this.buildParty(); }
     if (A.kind === "event") this.endEvent();
     bus.emit("arena", false); void win;
   }
@@ -482,7 +482,7 @@ export class Game {
     if (this.role !== "solo") { bus.emit("toast", "マルチ中は入れません"); return; }
     const ids = this.myParty().filter((id) => S.chars[id]); if (!ids.length) return;
     this.members = this.makeTempMembers(ids, 90, 6, 10); this.active = 0; this.player.setChar(ids[0]); bus.emit("party");
-    this.training = { mode, enemy, lvl };
+    this.training = { mode, enemy, lvl }; MODE.training = true; this.members.forEach((x) => x.refresh(true));
     const waves = mode === "dummy" ? [["dummy", "dummy", "dummy"]] : mode === "enemy" ? [[enemy, enemy, enemy]] : [[]];
     this.enterArena("training", "training", 1, waves, lvl);
   }

@@ -3,7 +3,7 @@ import { weaponById, type WeaponDef } from "../data/weapons";
 import { MAIN_MAX, SETS, SLOTS } from "../data/relics";
 import { RESONANCE, type El, type DmgEl } from "../data/elements";
 import type { CharState, WeaponInst, RelicInst } from "./state";
-import { S, relicByUid, tog, WEAPONS_DISABLED } from "./state";
+import { S, relicByUid, consOn, WEAPONS_DISABLED } from "./state";
 
 // イベント中だけ有効な追加ステータス（星海の螺旋のカードなど）
 export const EXTRA: Record<string, number> = {};
@@ -24,7 +24,7 @@ export function relicMain(r: RelicInst) { const rm = r.rarity >= 5 ? 1 : r.rarit
 export const relicMaxLvl = (rar: number) => (rar >= 5 ? 20 : rar === 4 ? 16 : rar === 3 ? 12 : 8);
 export const talentMult = (lvl: number) => 1 + (lvl - 1) * 0.1;
 export function talentLevels(c: CharState) {
-  const d = charById(c.id), t = tog(c.id), sk = (t.c[2] && d.c3 === "skill" ? 3 : 0) + (t.c[4] && d.c5 === "skill" ? 3 : 0), bu = (t.c[2] && d.c3 === "burst" ? 3 : 0) + (t.c[4] && d.c5 === "burst" ? 3 : 0);
+  const d = charById(c.id), t = { c: [0, 1, 2, 3, 4, 5].map((i) => consOn(c.id, i, c)) }, sk = (t.c[2] && d.c3 === "skill" ? 3 : 0) + (t.c[4] && d.c5 === "skill" ? 3 : 0), bu = (t.c[2] && d.c3 === "burst" ? 3 : 0) + (t.c[4] && d.c5 === "burst" ? 3 : 0);
   return [Math.min(15, c.tal[0]), Math.min(15, c.tal[1] + sk), Math.min(15, c.tal[2] + bu)];
 }
 export function partyResonance(party: string[]): El[] {
@@ -55,7 +55,7 @@ export function computeStats(c: CharState, w: WeaponInst | undefined, relics: (R
     cnt[r.set] = (cnt[r.set] || 0) + 1;
   }
   for (const s of SETS) { if ((cnt[s.id] || 0) >= 2) for (const k in s.b2) A(k, s.b2[k]); if ((cnt[s.id] || 0) >= 4) for (const k in s.b4) A(k, s.b4[k]); }
-  const T = tog(c.id); def.awaken.forEach((a, i) => { if (T.c[i] && a.stat) for (const k in a.stat) A(k, a.stat[k]); });
+  def.awaken.forEach((a, i) => { if (consOn(c.id, i, c) && a.stat) for (const k in a.stat) A(k, a.stat[k]); });
   for (const k in EXTRA) A(k, EXTRA[k]);
   let cdr = 0;
   for (const e of partyResonance(party)) {

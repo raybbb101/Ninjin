@@ -2,7 +2,7 @@ import { charById, type CharDef } from "../data/characters";
 import { S, type CharState } from "./state";
 import { statsOf, computeStats, talentLevels, talentMult, type Stats } from "./stats";
 import type { El } from "../data/elements";
-import { tog } from "./state";
+import { passOn, consOn } from "./state";
 import { eCdMul } from "./kits2";
 
 export class Member {
@@ -16,8 +16,8 @@ export class Member {
     this.hp = full ? this.st.hp : Math.max(this.dead ? 0 : 1, ratio * this.st.hp);
   }
   cv(_code: string) { return 0; }
-  pOn(i: number) { return !!tog(this.id).p[i] && i < this.def.passives.length; }
-  cOn(i: number) { return !!tog(this.id).c[i - 1]; }
+  pOn(i: number) { return passOn(this.id, i, this.cs); }
+  cOn(i: number) { return consOn(this.id, i - 1, this.cs); }
   get maxCharges() { return this.id === "hinata" && this.cOn(4) ? 2 : 1; }
   eCd(hold = false) { let cd = this.def.skill.cd; if (this.id === "mc" && hold) cd = 8; if (this.id === "shion" && hold) cd = 16; if (this.id === "hinata" && this.cOn(4)) cd *= 0.8; cd *= eCdMul(this, hold); return cd * (1 - this.st.cdr); }
   get eCdFull() { return this.eCd(false); }

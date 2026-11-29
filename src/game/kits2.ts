@@ -6,7 +6,7 @@ import type { Enemy } from "./enemy";
 import { makeHit, nearestEnemy, faceToward, setAura, type Hit } from "./combat";
 import { rowVal } from "./kitdeps";
 import { K, KIT_HOOKS, CAT_FX, tv, particles, groundRing, NOTE_O } from "./kits";
-import { tog } from "./state";
+import { extraOn } from "./state";
 import { bus } from "../core/events";
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -59,7 +59,7 @@ const naN = (m: Member) => m.def.na.rows.filter((r) => /^\d段ダメージ$/.tes
 function afterNA(g: Game, m: Member, step: number, n: number, mv: number) {
   const p = g.player, tgt = nearestEnemy(g, p.pos, 5);
   if (m.id === "ruga") {
-    if (S2.wolf && n && tgt) { const ex = tv(m, "burst", "雷狼の追加ダメージ（通常攻撃ダメージの）"), star = (tog("ruga") as any).x ? 0.7 : 0; g.later(0.08, () => { if (!tgt.alive) return; g.fxAt("claw", tgt.pos.clone().setY(tgt.pos.y + 0.9), "volt", 0.7, Math.random() < 0.5); g.sendHit(tgt, makeHit(g, m, mv * ex + star, "volt", "burst", "wolf", 2.5)); }); }
+    if (S2.wolf && n && tgt) { const ex = tv(m, "burst", "雷狼の追加ダメージ（通常攻撃ダメージの）"), star = extraOn("ruga") ? 0.7 : 0; g.later(0.08, () => { if (!tgt.alive) return; g.fxAt("claw", tgt.pos.clone().setY(tgt.pos.y + 0.9), "volt", 0.7, Math.random() < 0.5); g.sendHit(tgt, makeHit(g, m, mv * ex + star, "volt", "burst", "wolf", 2.5)); }); }
     if (m.cOn(6) && (m.st2.c6T || 0) < g.now && n && tgt) { m.st2.c6T = g.now + 10; g.fxAt("bolt", tgt.pos, "volt", 0.8); g.sendHit(tgt, makeHit(g, m, 1, "volt", "na", "c6", 0)); if (!S2.wolf) addMark(g, m); }
   }
   if (m.id === "youta" && m.cOn(2) && step === 4 && n && tgt) { const c = tgt.pos.clone(); g.later(2, () => { g.fxAt("react-bloom", c, "fire", 1); g.hitCircle(c, 2.5, makeHit(g, m, 0.75, "fire", "na", "c2", 0)); }); }
@@ -157,7 +157,7 @@ function addMark(g: Game, m: Member) {
   if (before >= 3 && S2.wolf && starCount(g) >= 2 && (m.st2.resoT || 0) < g.now) { m.st2.resoT = g.now + 1; g.fxAt("bolt", g.player.pos, "volt", 1.2); g.hitCircle(g.player.pos, 4.5, makeHit(g, m, 1.5, "volt", "burst", "reso", 0)); m.energy = Math.min(m.maxEnergy, m.energy + 7); g.label(g.player.pos, "星紋の共鳴", "#c8a0ff", true); }
   m.st2.marks = Math.min(3, before + 1); m.st2.marksT = g.now + 18; if (before < 3) g.label(g.player.pos, `雷の印 ×${m.st2.marks}`, "#c8a0ff");
 }
-const starCount = (g: Game) => g.members.filter((x) => x.def.extra && !x.def.extra.locked && (tog(x.id) as any).x).length;
+const starCount = (g: Game) => g.members.filter((x) => x.def.extra && !x.def.extra.locked && extraOn(x.id)).length;
 function ovenMesh(g: Game, pos: THREE.Vector3) {
   const grp = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.75, 0.8), new THREE.MeshLambertMaterial({ color: 0xb8643a })); body.position.y = 0.7; grp.add(body);

@@ -77,6 +77,16 @@ export function resetSave() { localStorage.removeItem(KEY); }
 // 期間限定開放：固有天賦・覚醒をキャラ画面で自由にON/OFFできる
 export function tog(id: string): { p: boolean[]; c: boolean[] } { const T = (S.flags.tog ||= {}); return (T[id] ||= { p: [true, true, true, true], c: [false, false, false, false, false, false] }); }
 export const WEAPONS_DISABLED = true;
+// 訓練場の中だけ、固有天賦・覚醒・追加天賦を自由にON/OFFできる（外に出ると元に戻る）
+export const MODE = { training: false };
+// 固有天賦の解放：最後の生活系天賦（3つ目）は最初から。1つ目はLv40突破（突破2段階目）、2つ目はLv60突破（突破4段階目）
+export const PASSIVE_ASC = [2, 4, 0];
+export function passiveUnlocked(id: string, i: number, asc: number) { const n = charById(id).passives.length; if (i >= n) return false; if (n >= 3 && i === n - 1) return true; return asc >= PASSIVE_ASC[i]; }
+export function passOn(id: string, i: number, cs?: CharState) { if (MODE.training) return !!tog(id).p[i]; const c = cs || S.chars[id]; return !!c && passiveUnlocked(id, i, c.asc); }
+// 覚醒：ふだんは重ねた数だけ。★5の主人公だけは自由にON/OFFできる
+export const consFree = (id: string) => id === "mc";
+export function consOn(id: string, i: number, cs?: CharState) { if (MODE.training || consFree(id)) return !!tog(id).c[i]; const c = cs || S.chars[id]; return !!c && c.cons > i; }
+export function extraOn(id: string) { return MODE.training && !charById(id).extra?.locked && !!(tog(id) as any).x; }
 export const weaponOf = (c: CharState) => S.weapons.find((w) => w.uid === c.weapon)!;
 export const relicByUid = (u?: number) => (u ? S.relics.find((r) => r.uid === u) : undefined);
 export const ownerOfWeapon = (u: number) => Object.values(S.chars).find((c) => c.weapon === u);

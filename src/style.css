@@ -173,3 +173,5 @@ h3 { color: var(--gold); font-size: 15px; margin: 14px 0 6px; } .daily { display
 .ntab tr th:first-child { position: sticky; left: 0; background: #241c34; text-align: left; z-index: 1; }
 .ntab .cur { color: #ffd84a; background: rgba(255,216,74,.12); }
 .tal.locked { opacity: .6; filter: grayscale(.5); }
+
+.wr .conv { font-size: 34px; color: #8ad0ff; text-shadow: 0 0 8px #4a9aff; height: 60px; display: flex; align-items: center; justify-content: center; }

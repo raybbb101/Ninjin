@@ -33,6 +33,7 @@ async function start() {
   await step(0.1, "セーブデータを読み込み中…");
   const had = loadSave(); ensureDaily();
   // v0.5：キャラクター全面リニューアル（古いキャラは削除）
+  if (!S.flags.v06) { for (const id of ["mio", "ruga", "youta", "kyouka"]) delete S.chars[id]; S.party = S.party.filter((id) => S.chars[id]); if (!S.party.length && S.chars.mc) S.party = ["mc"]; S.flags.tog = {}; delete S.mail.friends_gift2; S.flags.v06 = 1; markDirty(); }
   if (!S.flags.v05) { S.chars = {}; S.party = []; S.flags.trials = {}; S.flags.tog = {}; S.flags.v05 = 1; S.flags.renewal = 1; markDirty(); persist(true); }
   if (S.flags.mcGender) { applyMcGender(S.flags.mcGender); (window as any).NINJIN_MCG = S.flags.mcGender; }
   if (!Object.keys(S.chars).length) await pickGender();
