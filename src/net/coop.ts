@@ -122,7 +122,7 @@ export class Net {
       case "dmg": { if (g.role !== "guest") break; const e = g.enemies.get(d.id); if (!e) break; e.hurtFlash = 0.15; g.num(e.pos, String(d.d), d.c ? "#ffe04a" : d.e === "phys" ? "#ffffff" : (window as any).EL_COL?.[d.e] || "#fff", d.c); if (d.l) g.nums.push({ x: e.pos.x, y: e.pos.y + 2.6, z: e.pos.z, text: d.l, color: "#ffe8ff", t: 0, big: true }); break; }
       case "kill": { if (g.role !== "guest") break; const e = g.enemies.get(d.id); if (e) { e.state = "dead"; g.later(0.6, () => g.removeEnemy(e)); } g.rewardKill(d.def, d.lvl); break; }
       case "fx": g.netEcho = true; g.fxAt(d.n, new THREE.Vector3(d.p[0], d.p[1], d.p[2]), d.e, d.s, d.f); g.netEcho = false; break;
-      case "proj": { const right = new THREE.Vector3(Math.cos(g.camYaw), 0, -Math.sin(g.camYaw)); const vel = new THREE.Vector3(d.v[0], d.v[1], d.v[2]); g.fx.spawn("orb", new THREE.Vector3(d.p[0], d.p[1], d.p[2]), { el: d.e, scale: d.s, loop: true, life: d.l, vel, flip: vel.dot(right) < 0 }); break; }
+      case "proj": { const right = new THREE.Vector3(Math.cos(g.camYaw), 0, -Math.sin(g.camYaw)); const vel = new THREE.Vector3(d.v[0], d.v[1], d.v[2]); g.fx.spawn(d.n || "orb", new THREE.Vector3(d.p[0], d.p[1], d.p[2]), { el: d.e, scale: d.s, loop: true, life: d.l, vel, flip: vel.dot(right) < 0 }); break; }
       case "eatk": g.checkPlayerHit(new THREE.Vector3(d.c[0], d.c[1], d.c[2]), d.r, d.dmg, d.el, d.lvl, d.im || 1); break;
       case "eproj": g.spawnEProj(new THREE.Vector3(d.p[0], d.p[1], d.p[2]), new THREE.Vector3(d.v[0], d.v[1], d.v[2]), d.dmg, d.el, false); break;
       case "tele": g.showTele(new THREE.Vector3(d.p[0], d.p[1], d.p[2]), d.r, d.d); break;

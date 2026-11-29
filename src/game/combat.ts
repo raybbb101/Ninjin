@@ -21,7 +21,8 @@ export function makeHit(g: Game, m: Member, mv: number, el: DmgEl, cat: Cat, icd
   let atk = st.atk + (g.buffAtk > 0 ? g.buffAtkVal : 0);
   if (m.st2.atkBuffT > g.now) atk += st.baseAtk * 0.15;          // ヒナタ：的あて名人
   if (g.teamAtkT > g.now) atk += st.baseAtk * 0.15;               // ヒナタ覚醒6
-  let bonus = st.dmg[el] + (st.dmg[cat === "plunge" ? "plunge" : cat] || 0) + (g.partyDmgT > 0 ? g.partyDmgV : 0);
+  atk += g.extraAtk(m);
+  let bonus = st.dmg[el] + (st.dmg[cat === "plunge" ? "plunge" : cat] || 0) + (g.partyDmgT > 0 ? g.partyDmgV : 0) + g.extraDmg(m, el, cat);
   let cr = st.cr + (cat === "ca" ? st.dmg.caCr : 0);
   if (m.id === "hinata" && cat === "burst" && m.pOn(0)) cr += 0.1;
   const crit = Math.random() < cr;

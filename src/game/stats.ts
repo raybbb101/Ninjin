@@ -25,7 +25,7 @@ export const relicMaxLvl = (rar: number) => (rar >= 5 ? 20 : rar === 4 ? 16 : ra
 export const talentMult = (lvl: number) => 1 + (lvl - 1) * 0.1;
 export function talentLevels(c: CharState) {
   const d = charById(c.id), t = tog(c.id), sk = (t.c[2] && d.c3 === "skill" ? 3 : 0) + (t.c[4] && d.c5 === "skill" ? 3 : 0), bu = (t.c[2] && d.c3 === "burst" ? 3 : 0) + (t.c[4] && d.c5 === "burst" ? 3 : 0);
-  return [c.tal[0], c.tal[1] + sk, c.tal[2] + bu];
+  return [Math.min(15, c.tal[0]), Math.min(15, c.tal[1] + sk), Math.min(15, c.tal[2] + bu)];
 }
 export function partyResonance(party: string[]): El[] {
   const cnt: Record<string, number> = {};

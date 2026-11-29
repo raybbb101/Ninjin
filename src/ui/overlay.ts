@@ -31,13 +31,14 @@ export class Overlay {
       c.font = `bold ${Math.round((n.big ? 22 : 16) * k)}px sans-serif`; c.lineWidth = 4; c.strokeStyle = "rgba(20,10,30,.85)"; c.strokeText(n.text, s.x, s.y); c.fillStyle = n.color; c.fillText(n.text, s.x, s.y);
     }
     c.globalAlpha = 1;
-    if (g.aiming) { let best: any = null, bd = 900; for (const e of g.enemies.values()) { if (!e.alive) continue; const d = e.pos.distanceToSquared(g.player.pos); if (d < bd) { bd = d; best = e; } } if (best) { const s = this.proj(best.pos.x, best.pos.y + 1, best.pos.z); const full = g.aimT >= 1.5; c.strokeStyle = full ? "#ffd84a" : "#ffffff"; c.lineWidth = 2; c.beginPath(); c.arc(s.x, s.y, 14 - Math.min(1, g.aimT / 1.5) * 6, 0, 7); c.stroke(); c.beginPath(); c.moveTo(s.x - 20, s.y); c.lineTo(s.x - 10, s.y); c.moveTo(s.x + 10, s.y); c.lineTo(s.x + 20, s.y); c.moveTo(s.x, s.y - 20); c.lineTo(s.x, s.y - 10); c.moveTo(s.x, s.y + 10); c.lineTo(s.x, s.y + 20); c.stroke(); } }
+    if (g.aiming) { const a = g.aimInfo(); { const s = this.proj(a.point.x, a.point.y, a.point.z); const full = g.aimT >= 1.5; c.strokeStyle = full ? "#ffd84a" : "#ffffff"; c.lineWidth = 2; c.beginPath(); c.arc(s.x, s.y, 14 - Math.min(1, g.aimT / 1.5) * 6, 0, 7); c.stroke(); c.beginPath(); c.moveTo(s.x - 20, s.y); c.lineTo(s.x - 10, s.y); c.moveTo(s.x + 10, s.y); c.lineTo(s.x + 20, s.y); c.moveTo(s.x, s.y - 20); c.lineTo(s.x, s.y - 10); c.moveTo(s.x, s.y + 10); c.lineTo(s.x, s.y + 20); c.stroke(); } }
     // stamina wheel
     const p = g.player; if (p.stamina < p.stamMax - 0.5) {
       const s = this.proj(p.pos.x, p.pos.y + 1.2, p.pos.z), k = p.stamina / p.stamMax;
       c.lineWidth = 5; c.strokeStyle = "rgba(0,0,0,.45)"; c.beginPath(); c.arc(s.x + 34, s.y, 13, 0, 7); c.stroke();
       c.strokeStyle = k < 0.25 ? "#ff6a4a" : "#ffd84a"; c.beginPath(); c.arc(s.x + 34, s.y, 13, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); c.stroke();
     }
+    if (g.selfAura) { const s = this.proj(p.pos.x, p.pos.y + 2.05, p.pos.z), info = EL_INFO[g.selfAura.el]; c.globalAlpha = Math.min(1, g.selfAura.t * 2); c.fillStyle = info.color; c.strokeStyle = "rgba(0,0,0,.6)"; c.lineWidth = 2; c.beginPath(); c.arc(s.x, s.y, 7, 0, 7); c.fill(); c.stroke(); c.fillStyle = "#1a1424"; c.font = "bold 9px sans-serif"; c.fillText(info.name, s.x, s.y + 3); c.globalAlpha = 1; }
     if (g.shield > 0) { const s = this.proj(p.pos.x, p.pos.y + 2.3, p.pos.z); c.fillStyle = "#e8d8a0"; c.font = "bold 11px sans-serif"; c.fillText("シールド " + Math.round(g.shield), s.x, s.y); }
     // quest marker
     const sp = stepPos(curStep()); if (sp && !g.arena) {

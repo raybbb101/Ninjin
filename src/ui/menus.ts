@@ -114,7 +114,11 @@ export class Menus {
       const parts: ["na" | "skill" | "burst", string, string, NumRow[]][] = [["na", `通常攻撃「${d.na.name}」`, d.na.desc, d.na.rows], ["skill", `スキル「${d.skill.name}」`, d.skill.desc, d.skill.rows], ["burst", `奥義「${d.burst.name}」`, d.burst.desc, d.burst.rows]];
       parts.forEach(([k, title, desc, rows], i) => {
         const l = tl[i], c = l < 10 ? P.talentCost(cs, i) : null, req = P.talentReqAsc(l + 1), plus = eff[i] - l;
-        const numBox = h("div", { class: "nums", style: "display:none" }, ...rows.map((r) => { const v = rowVal(r, eff[i]); return h("div", { class: "row" }, h("span", {}, r.label), h("b", {}, this.fmtRow(r, v))); }));
+        const LV = Array.from({ length: 15 }, (_, k) => k + 1);
+        const numBox = h("div", { class: "nums", style: "display:none" }, h("small", {}, `いまの数値（Lv.${eff[i]}）`), ...rows.map((r) => { const v = rowVal(r, eff[i]); return h("div", { class: "row" }, h("span", {}, r.label), h("b", {}, this.fmtRow(r, v))); }),
+          h("small", {}, "レベルごとの数値（横にスクロールできます）"),
+          h("div", { class: "ntab" }, h("table", {}, h("tr", {}, h("th", {}, ""), ...LV.map((lv) => h("th", { class: lv === eff[i] ? "cur" : "" }, `Lv${lv}`))),
+            ...rows.filter((r) => !r.fixed).map((r) => h("tr", {}, h("th", {}, r.label), ...LV.map((lv) => h("td", { class: lv === eff[i] ? "cur" : "" }, this.fmtRow(r, rowVal(r, lv)).replace("HP上限の", ""))))))));
         box.append(h("div", { class: "tal" }, h("div", { class: "tn" }, `${title}　Lv.${l}${plus > 0 ? `+${plus}` : ""}`), h("small", { class: "desc" }, ...desc.split("\n").flatMap((t2, j) => (j ? [h("br"), t2] : [t2]))),
           h("div", { class: "btns" }, h("button", { class: "sub", onclick: () => { numBox.style.display = numBox.style.display === "none" ? "block" : "none"; } }, "数値を見る")), numBox,
           c ? h("div", {}, cs.asc < req ? h("small", { class: "lack" }, `突破${req}段階目が必要`) : costEl(c), h("button", { disabled: cs.asc < req || !P.canPay(c), onclick: () => { P.upTalent(cs, i); re(); } }, "レベルアップ")) : h("small", {}, "最大レベル")));
@@ -122,6 +126,11 @@ export class Menus {
       });
       box.append(h("h3", {}, "固有天賦"), h("small", { class: "gdesc" }, "【期間限定開放】今だけ、すべての固有天賦を自由にON/OFFできます。"));
       d.passives.forEach((p, i) => box.append(h("div", { class: "tal tog" + (T.p[i] ? " on" : "") }, h("div", { class: "tn" }, `固有天賦「${p.name}」`, h("button", { class: "sub sw", onclick: () => { T.p[i] = !T.p[i]; markDirty(); bus.emit("chars"); re(); } }, T.p[i] ? "ON" : "OFF")), h("small", {}, p.desc))));
+      box.append(h("h3", {}, "追加天賦"));
+      const X = d.extra, TX = T as any;
+      if (!X) box.append(h("div", { class: "tal locked" }, h("div", { class: "tn" }, "？？？"), h("small", {}, "このキャラクターの追加天賦は、まだ見つかっていません。")));
+      else if (X.locked) box.append(h("div", { class: "tal locked" }, h("div", { class: "tn" }, `追加天賦「${X.name}」　🔒 未開放`), h("small", {}, ...X.desc.split("\n").flatMap((t2, j) => (j ? [h("br"), t2] : [t2])))));
+      else box.append(h("div", { class: "tal tog" + (TX.x ? " on" : "") }, h("div", { class: "tn" }, `追加天賦「${X.name}」`, h("button", { class: "sub sw", onclick: () => { TX.x = !TX.x; markDirty(); bus.emit("chars"); re(); } }, TX.x ? "ON" : "OFF")), h("small", {}, ...X.desc.split("\n").flatMap((t2, j) => (j ? [h("br"), t2] : [t2])))));
     } else if (this.tab === "cons") {
       const T = tog(id);
       box.append(h("small", { class: "gdesc" }, "【期間限定開放】今だけ、すべての覚醒を自由にON/OFFできます。"));
@@ -288,8 +297,9 @@ export class Menus {
     this.panel(BANNER_INFO[b].name + "：詳細", body, "wide");
   }
   fmtRow(r: NumRow, v: number | number[]) {
-    const f = (x: number) => r.unit === "atk" ? `${(x * 100).toFixed(1)}%` : r.unit === "hp" ? `HP上限の${(x * 100).toFixed(1)}%` : r.unit === "s" ? `${x}秒` : r.unit === "pct" ? `${(x * 100).toFixed(1)}%` : `${x}`;
-    return Array.isArray(v) ? v.map(f).join(" + ") : f(v);
+    const f = (x: number) => r.unit === "atk" ? `${(x * 100).toFixed(1)}%` : r.unit === "hp" ? `HP上限の${(x * 100).toFixed(1)}%` : r.unit === "s" ? `${x}秒` : r.unit === "pct" ? `${(x * 100).toFixed(1)}%` : r.unit === "flat" ? `${Math.round(x)}` : `${x}`;
+    if (r.unit === "hpflat" && Array.isArray(v)) return `HP上限の${(v[0] * 100).toFixed(2)}% + ${Math.round(v[1])}`;
+    return Array.isArray(v) ? v.map(f).join(" / ") : f(v);
   }
   charInfo(id: string, back?: () => void) {
     const d = charById(id), b90 = charBase(d, 90, 6), body = h("div", { class: "cinfo" });

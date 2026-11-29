@@ -8,7 +8,7 @@ import { curStep, curQuest, stepPos } from "../game/quests";
 import { HALF } from "../world/terrain";
 import { POIS } from "../world/worldgen";
 import { mapImage } from "./mapimg";
-import { skillIcon } from "./icons";
+import { skillIcon, btnIcon } from "./icons";
 import { MAILS } from "../data/mail";
 
 export class Hud {
@@ -18,7 +18,7 @@ export class Hud {
     const r = this.root; clear(r);
     this.joyBase = h("div", { class: "joy" }); this.joyKnob = h("div", { class: "knob" }); this.joyBase.append(this.joyKnob); r.append(this.joyBase);
     const mk = (k: string, cls: string, label: string) => { const b = h("div", { class: "btn " + cls }, h("span", {}, label)); r.append(b); this.btn[k] = b; return b; };
-    mk("atk", "b-atk", "攻撃"); mk("e", "b-e", ""); mk("q", "b-q", ""); mk("jump", "b-jump", "跳"); mk("sprint", "b-sprint", "走"); mk("gadget", "b-gadget", "道具");
+    mk("atk", "b-atk", ""); mk("e", "b-e", ""); mk("q", "b-q", ""); mk("jump", "b-jump", ""); mk("sprint", "b-sprint", ""); mk("gadget", "b-gadget", "道具");
     this.btn.e.append(h("i", { class: "cd" }), h("b", { class: "cdt" })); this.btn.q.append(h("i", { class: "en" }));
     this.party = h("div", { class: "party" }); r.append(this.party);
     this.inter = h("div", { class: "inter" }); r.append(this.inter);
@@ -82,7 +82,7 @@ export class Hud {
     addEventListener("keyup", (e) => { const k = e.key.toLowerCase(); this.keys.delete(k); if (k === "shift") I.sprintHold = false; if (k === "k") { I.atkHeld = false; I.atkRelease = true; } if (k === "e") { if (I.eHeld && !I.eHold) I.eTap = true; I.eHeld = false; } this.keyMove(); });
   }
   keyMove() { if (this.joyId >= 0) return; const k = this.keys, I = this.g.input; I.mx = (k.has("d") ? 1 : 0) - (k.has("a") ? 1 : 0); I.my = (k.has("s") ? 1 : 0) - (k.has("w") ? 1 : 0); const l = Math.hypot(I.mx, I.my); if (l > 1) { I.mx /= l; I.my /= l; } }
-  private iconFor = ""; private interKey = ""; private qKey = ""; private miniT = 0;
+  private iconFor = ""; private iconKeys: Record<string, string> = {}; private interKey = ""; private qKey = ""; private miniT = 0;
   update(dt: number, fps: number) {
     const g = this.g, m = g.cur, p = g.player;
     // skill buttons
@@ -92,13 +92,15 @@ export class Hud {
     (e.querySelector(".cd") as HTMLElement).style.opacity = m.charges > 0 ? "0.35" : "1";
     const unread = MAILS.filter((x) => S.mail[x.id] !== 2).length; this.root.querySelector(".tr .ic")?.classList.toggle("badge", unread > 0);
     e.style.setProperty("--c", EL_INFO[m.def.el].color);
-    if (this.iconFor !== m.id) { this.iconFor = m.id; const col = EL_INFO[m.def.el].color; (e.firstElementChild as HTMLElement).style.backgroundImage = `url(${skillIcon(m.def.skill.kind, col)})`; (this.btn.q.firstElementChild as HTMLElement).style.backgroundImage = `url(${skillIcon(m.def.burst.kind, col, true)})`; }
+    if (this.iconFor !== m.id) { this.iconFor = m.id; const col = EL_INFO[m.def.el].color; (e.firstElementChild as HTMLElement).style.backgroundImage = `url(${skillIcon(m.def.skill.icon || m.def.skill.kind, col)})`; (this.btn.q.firstElementChild as HTMLElement).style.backgroundImage = `url(${skillIcon(m.def.burst.icon || m.def.burst.kind, col, true)})`; }
     const q = this.btn.q, en = m.energy / m.maxEnergy; q.style.setProperty("--c", EL_INFO[m.def.el].color);
     (q.querySelector(".en") as HTMLElement).style.background = `conic-gradient(${EL_INFO[m.def.el].color} ${en * 360}deg, rgba(255,255,255,.12) 0)`; q.classList.toggle("ready", en >= 1);
     this.btn.gadget.style.display = g.training ? "flex" : "none";
     this.btn.atk.style.background = g.aiming ? `conic-gradient(${g.aimT >= 1.5 ? "#ffd84a" : "rgba(255,255,255,.5)"} ${Math.min(1, g.aimT / 1.5) * 360}deg, rgba(20,18,36,.45) 0)` : "";
-    this.btn.jump.firstElementChild!.textContent = p.mode === "air" ? "翔" : p.mode === "glide" ? "降" : p.mode === "climb" ? "登" : "跳";
-    this.btn.atk.firstElementChild!.textContent = p.mode === "air" || p.mode === "glide" ? "落下" : "攻撃";
+    const jk = p.mode === "air" ? "glide" : p.mode === "climb" ? "climb" : "jump", ak = p.mode === "air" || p.mode === "glide" ? "plunge" : m.def.weapon;
+    if (this.iconKeys.j !== jk) { this.iconKeys.j = jk; (this.btn.jump.firstElementChild as HTMLElement).style.backgroundImage = `url(${btnIcon(jk)})`; }
+    if (this.iconKeys.a !== ak) { this.iconKeys.a = ak; (this.btn.atk.firstElementChild as HTMLElement).style.backgroundImage = `url(${btnIcon(ak)})`; }
+    if (!this.iconKeys.d) { this.iconKeys.d = "dash"; (this.btn.sprint.firstElementChild as HTMLElement).style.backgroundImage = `url(${btnIcon("dash")})`; }
     // party
     [...this.party.children].forEach((el, i) => {
       const mm = g.members[i]; if (!mm) return; el.classList.toggle("act", i === g.active); el.classList.toggle("dead", mm.dead);

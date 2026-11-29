@@ -2,6 +2,8 @@ export interface Mail { id: string; from: string; title: string; body: string; i
 export const MAILS: Mail[] = [
   { id: "mc_gift", from: "NINJIN運営", date: "2026/11/29", title: "旅のはじまり", items: { "char:mc": 1 },
     body: "ヨスガ諸島へようこそ！\n\nあなたの旅の主人公「七彩の旅人」を贈ります。\n受け取るときに、旅人の姿（男の子／女の子）を選んでね。性別だけが違い、能力は同じです。選んだあとは変えられません。" },
+  { id: "friends_gift2", from: "NINJIN運営", date: "2026/11/29", title: "新しい仲間が来たよ！（v0.6）", items: { "char:mio": 1, "char:ruga": 1, "char:youta": 1, "char:kyouka": 1 },
+    body: "新しい仲間を4人贈ります！\n\n・ミオ（★4・潮・法器）雨音の歌い手\n・ルガ（★4・閃・両手剣）雷牙の狼少年\n・ヨウタ（★4・焔・長柄武器）旅する料理人\n・キョウカ（★4・閃・両手剣）嵐海の女船長\n\n祈願はもう少しだけ準備中です。そろったら再開するね。\nあと、霜の攻撃で水面を凍らせて歩けるようになったよ。草むらに焔を当てると燃え広がるので気をつけてね！" },
   { id: "friends_gift", from: "NINJIN運営", date: "2026/11/29", title: "旅の仲間たち", items: { "char:hinata": 1, "char:ren": 1, "char:shion": 1 },
     body: "旅の仲間を3人贈ります！\n\n・ヒナタ（★4・焔・弓）元気な見習い騎士\n・レン（★4・霜・片手剣）霜夜の策士\n・シオン（★4・閃・法器）紫苑の魔女\n\n「訓練場」ではレベル90・天賦Lv10で技を試せるよ（期間限定）。" },
   { id: "apology_renewal", from: "NINJIN運営", date: "2026/11/27", title: "再リニューアルのお知らせとお詫び", items: { gem: 80000 },

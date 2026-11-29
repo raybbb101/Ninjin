@@ -3,6 +3,7 @@ import { S, type CharState } from "./state";
 import { statsOf, computeStats, talentLevels, talentMult, type Stats } from "./stats";
 import type { El } from "../data/elements";
 import { tog } from "./state";
+import { eCdMul } from "./kits2";
 
 export class Member {
   def: CharDef; st!: Stats; hp = 1; energy = 0; cdE = 0; infuse: { el: El; t: number; bonus: number } | null = null; dead = false; tal = [1, 1, 1]; charges = 1; critT = 0; naCount = 0; healCd = 0;
@@ -18,7 +19,7 @@ export class Member {
   pOn(i: number) { return !!tog(this.id).p[i] && i < this.def.passives.length; }
   cOn(i: number) { return !!tog(this.id).c[i - 1]; }
   get maxCharges() { return this.id === "hinata" && this.cOn(4) ? 2 : 1; }
-  eCd(hold = false) { let cd = this.def.skill.cd; if (this.id === "mc" && hold) cd = 8; if (this.id === "shion" && hold) cd = 16; if (this.id === "hinata" && this.cOn(4)) cd *= 0.8; return cd * (1 - this.st.cdr); }
+  eCd(hold = false) { let cd = this.def.skill.cd; if (this.id === "mc" && hold) cd = 8; if (this.id === "shion" && hold) cd = 16; if (this.id === "hinata" && this.cOn(4)) cd *= 0.8; cd *= eCdMul(this, hold); return cd * (1 - this.st.cdr); }
   get eCdFull() { return this.eCd(false); }
   passive(code: string) { let t = 0; this.def.passives.forEach((p, i) => { if (p.code === code && this.pOn(i)) t = Math.max(t, p.v || 0); }); return t; }
   // 戦闘中の状態

@@ -7,6 +7,8 @@ import { Member } from "./member";
 import { Enemy } from "./enemy";
 import { applyHit, updateEnemy, reactBase, type Hit } from "./combat";
 import * as KIT from "./kits";
+import * as KIT2 from "./kits2";
+import { worldElement, updateWorldFx } from "./worldfx";
 import { S, persist, markDirty, addItem, has } from "./state";
 import { initWorld, POIS, byId, START, type Poi } from "../world/worldgen";
 import { heightAt, regionAt, SEA, HALF } from "../world/terrain";
@@ -106,8 +108,9 @@ export class Game {
     if (this.ev?.special.has("vamp") && this.now - this.ev.vampCd > 1) { this.ev.vampCd = this.now; const m = this.cur; if (!m.dead) m.hp = Math.min(m.st.hp, m.hp + m.st.hp * 0.015); }
     if (this.role === "guest") { this.net?.send({ t: "hit", id: e.id, h }); e.hurtFlash = 0.15; }
     else applyHit(this, e, h);
+    if (h.pid === this.pid && h.src === this.cur.id) KIT2.onHit(this, e, h);
   }
-  rollCrit(e: Enemy, h: Hit) { if ((h as any).fc) return true; const frost = e.aura?.el === "frost" || e.frozen > 0; return Math.random() < h.cr + (frost ? (h as any).frostCr || 0 : 0); }
+  rollCrit(e: Enemy, h: Hit) { if ((h as any).fc) return true; const frost = e.aura?.el === "frost" || e.frozen > 0; return Math.random() < h.cr + (frost ? (h as any).frostCr || 0 : 0) + KIT2.critAdd(this, e, h); }
   hitCircle(c: THREE.Vector3, r: number, h: Hit) { let n = 0; for (const e of this.enemiesNear(c, r)) { this.sendHit(e, { ...h, crit: this.rollCrit(e, h) }); n++; } this.elementAt(c, h.el, r); return n; }
   hitArc(c: THREE.Vector3, face: number, r: number, arc: number, h: Hit) {
     let n = 0; const fx = Math.sin(face), fz = Math.cos(face);
@@ -126,17 +129,18 @@ export class Game {
     const dir = tgt ? tgt.pos.clone().add(new THREE.Vector3(0, tgt.body === "wisp" ? 1.3 * tgt.def.scale : 0.7 * tgt.def.scale, 0)).sub(from).normalize() : new THREE.Vector3(Math.sin(this.player.face), 0, Math.cos(this.player.face));
     this.shootDir(m, from, dir, speed, h, o, onHit, tgt);
   }
-  shootDir(m: Member, from: THREE.Vector3, dir: THREE.Vector3, speed: number, h: Hit, o: { r?: number; scale?: number; aoe?: number; pierce?: boolean; life?: number } = {}, onHit?: () => void, home: Enemy | null = null) {
+  shootDir(m: Member, from: THREE.Vector3, dir: THREE.Vector3, speed: number, h: Hit, o: { r?: number; scale?: number; aoe?: number; pierce?: boolean; life?: number; fx?: string; fxEl?: string | null; [k: string]: any } = {}, onHit?: () => void, home: Enemy | null = null) {
     const vel = dir.clone().multiplyScalar(speed);
     const right = new THREE.Vector3(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw)), flip = vel.dot(right) < 0;
-    const f = this.fx.spawn("orb", from, { el: h.el, scale: o.scale || 1, loop: true, life: o.life || 1.2, flip, vel });
-    if (this.net && !this.netEcho) this.net.send({ t: "proj", p: [from.x, from.y, from.z], v: [vel.x, vel.y, vel.z], e: h.el, s: o.scale || 1, l: o.life || 1.2 });
+    const fn = o.fx || "orb", fe = o.fxEl !== undefined ? o.fxEl : h.el;
+    const f = this.fx.spawn(fn, from, { el: fe, scale: o.scale || 1, loop: true, life: o.life || 1.2, flip, vel });
+    if (this.net && !this.netEcho) this.net.send({ t: "proj", p: [from.x, from.y, from.z], v: [vel.x, vel.y, vel.z], e: fe, s: o.scale || 1, l: o.life || 1.2, n: fn });
     this.projs.push({ pos: from.clone(), vel, hit: h, life: o.life || 1.2, r: o.r || 0.6, pierce: !!o.pierce, hitIds: new Set(), fx: f, home, aoe: o.aoe, ...(onHit ? { onHit } : {}) } as any);
   }
   addField(f: Field) { this.fields.push(f); }
   pullEnemies(c: THREE.Vector3, r: number, k: number) { if (this.role === "guest") { this.net?.send({ t: "pull", c: [c.x, c.y, c.z], r, k }); return; } for (const e of this.enemiesNear(c, r)) { if (e.boss || e.def.dummy) continue; const d = c.clone().sub(e.pos); d.y = 0; const l = d.length(); if (l > 0.8) e.pos.addScaledVector(d, Math.min(k, l - 0.8) / l); } }
   gainEnergy(n: number, m: Member | null, particle = false) {
-    for (const x of this.members) { if (x.dead) continue; const same = m && x.def.el === m.def.el ? 1.3 : 1, on = x === this.cur ? 1 : 0.6; x.energy = Math.min(x.maxEnergy, x.energy + n * same * on * x.st.er); }
+    for (const x of this.members) { if (x.dead) continue; const same = m && x.def.el === m.def.el ? 1.3 : 1, on = x === this.cur ? 1 : 0.6; x.energy = Math.min(x.maxEnergy, x.energy + n * same * on * (x.st.er + KIT2.erBonus(x))); }
     if (particle && m) this.fxAt("mote", this.player.pos.clone().setY(this.player.pos.y + 1.6), m.def.el, 1.2, false, { life: 0.5, loop: true });
   }
   healParty(v: number, pid: number, src?: Member) { if (pid !== this.pid) { this.net?.send({ t: "heal", v, to: pid }); return; } const hb = src ? 1 + src.st.heal : 1; for (const m of this.members) if (!m.dead) m.hp = Math.min(m.st.hp, m.hp + m.st.hp * v * hb); this.num(this.player.pos, "+" + Math.round(this.cur.st.hp * v * hb), "#8aff8a", false); }
@@ -206,7 +210,8 @@ export class Game {
     for (let i = this.seeds.length - 1; i >= 0; i--) { const s = this.seeds[i]; s.t -= dt; s.mesh.scale.setScalar(1 + Math.sin(this.now * 8) * 0.1); if (s.t <= 0) { this.seeds.splice(i, 1); this.burstSeed(s, "grass"); } }
   }
   gainParticle(el: ElT) {
-    for (const x of this.members) { if (x.dead) continue; const base = x.def.el === el ? 3 : 1; const on = x === this.cur ? 1 : 0.6; x.energy = Math.min(x.maxEnergy, x.energy + base * on * x.st.er); }
+    for (const x of this.members) { if (x.dead) continue; const base = x.def.el === el ? 3 : 1; const on = x === this.cur ? 1 : 0.6; x.energy = Math.min(x.maxEnergy, x.energy + base * on * (x.st.er + KIT2.erBonus(x))); }
+    KIT2.onParticle(this);
   }
   enemyProjectile(e: Enemy, dir: THREE.Vector3, el: DmgEl) {
     const from = e.pos.clone().add(new THREE.Vector3(0, e.body === "wisp" ? 1.3 * e.def.scale : 1, 0)), vel = dir.clone().multiplyScalar(e.boss ? 13 : 11);
@@ -224,17 +229,18 @@ export class Game {
     const def = m.st.def * (m.st2.defBuffT > this.now ? 1.25 : 1);
     let dmg = raw * (1 - def / (def + 5 * lvl + 500));
     if (m.id === "mc" && m.cOn(4) && KIT.K.ch) dmg *= 0.9;
+    dmg = KIT2.dmgTaken(this, m, dmg, el);
     if (this.shield > 0) { const k = this.shieldEl && this.shieldEl === el ? 2.5 : 1; const a = Math.min(this.shield * k, dmg); this.shield -= a / k; dmg -= a; if (this.shield <= 0) { this.shieldT = 0; this.shieldEl = null; } }
     if (dmg <= 0) return;
     m.hp -= dmg; p.hurtT = 0.25; p.invuln = 0.35; this.num(p.pos, Math.round(dmg) + "", "#ff6a6a", false); this.shake(0.12);
     // 中断耐性：攻撃の強さが耐性を上回るとよろける
-    const poise = 1 + (this.shield > 0 ? 2 : 0) + (m.st2.poiseT > this.now ? 2 : 0);
+    const poise = 1 + (this.shield > 0 ? 2 : 0) + (m.st2.poiseT > this.now ? 2 : 0) + KIT2.poiseBonus(this);
     if (impact > poise && from && p.mode === "ground") { const d = p.pos.clone().sub(from).setY(0); if (d.lengthSq() < 0.01) d.set(0, 0, 1); d.normalize(); p.pos.addScaledVector(d, 1.2 + impact * 0.4); p.collide(); this.staggerT = 0.45; p.hurtT = 0.45; this.atkT = 0; this.aiming = false; if (KIT.K.ch) KIT.K.ch.t = 9; }
     if (m.id === "ren" && m.cOn(4) && m.hp < m.st.hp * 0.2 && m.hp > 0 && (m.st2.c4cd || 0) < this.now) { m.st2.c4cd = this.now + 60; this.addShieldAbs(m.st.hp * 0.3, 20); this.shieldEl = "frost"; this.label(p.pos, "とっておきの策", "#9ae8ff"); }
     if (m.hp <= 0) this.memberDown();
   }
   memberDown() {
-    const m = this.cur; m.hp = 0; m.dead = true; bus.emit("toast", `${m.def.name}が倒れた`);
+    const m = this.cur; if (KIT2.revive(this, m)) return; m.hp = 0; m.dead = true; bus.emit("toast", `${m.def.name}が倒れた`);
     const next = this.members.findIndex((x) => !x.dead);
     if (next < 0) { this.wipe("全員倒れてしまった…"); return; }
     this.switchTo(next, true);
@@ -287,6 +293,7 @@ export class Game {
   removeEnemy(e: Enemy) { e.dispose(); this.enemies.delete(e.id); if (this.bossActive === e) this.bossActive = null; }
   // element puzzles ------------------------------------------------------------
   elementAt(pos: THREE.Vector3, el: DmgEl, r = 1.5) {
+    if (el !== "phys") worldElement(this, pos, el, r);
     if (el === "phys" || this.role === "guest") return;
     if (el === "fire" || el === "volt") for (let i = this.seeds.length - 1; i >= 0; i--) { const s = this.seeds[i]; if (dist2(s.pos.x, s.pos.z, pos.x, pos.z) < (r + 2) ** 2) { this.seeds.splice(i, 1); this.burstSeed(s, el); } }
     for (const p of POIS) {
@@ -535,7 +542,8 @@ export class Game {
   switchTo(i: number, force = false) {
     if (i === this.active || i >= this.members.length || this.members[i].dead) return;
     if (!force && (this.switchCd > 0 || this.atkT > 0 || !["ground", "air", "glide", "swim"].includes(this.player.mode))) return;
-    if (KIT.K.ch) KIT.K.ch.t = 9; KIT.K.throwHold = null; this.aiming = false;
+    if (KIT.K.ch) KIT.K.ch.t = 9; if (KIT.K.throwHold) { KIT.K.throwHold.mark.removeFromParent(); KIT.K.throwHold = null; } this.aiming = false;
+    KIT2.swapOut(this, this.cur);
     this.active = i; this.switchCd = 1; this.player.setChar(this.cur.id); this.fxAt("hit-spark", this.player.pos.clone().setY(this.player.pos.y + 1), this.cur.def.el, 1.2); bus.emit("party");
     KIT.swapIn(this, this.cur);
   }
@@ -567,8 +575,11 @@ export class Game {
     this.dodgeT -= dt; if (I.sprintHold) { this.holdSprintT += dt; if (this.holdSprintT > 0.22) this.sprintLatch = true; }
     const moving = Math.hypot(mx, mz) > 0.1; if (!moving || p.stamina <= 0 || this.atkT > 0) this.sprintLatch = false;
     if (this.staggerT > 0) { this.staggerT -= dt; mx = mz = 0; }
+    if (KIT2.S2.guard) { mx = mz = 0; }
+    if (KIT.K.throwHold) { this.holdDir = Math.hypot(mx, mz) > 0.2 ? Math.atan2(mx, mz) : this.holdDir; mx = mz = 0; }
     const aimSlow = this.aiming ? 0.45 : 1; p.spdMul *= aimSlow;
     p.update(dt, mx * aimSlow, mz * aimSlow, (this.sprintLatch || I.sprintHold) && !locked && !this.aiming, locked || this.staggerT > 0);
+    if (this.aiming) { const a = this.aimInfo(); p.face = Math.atan2(a.dir.x, a.dir.z); }
     if (p.landDamage) { const dd = m.st.hp * p.landDamage; p.landDamage = 0; m.hp -= dd; this.num(p.pos, Math.round(dd) + "", "#ff6a6a", false); if (m.hp <= 0) this.memberDown(); }
     // timers
     this.switchCd -= dt; this.burstLock -= dt; this.eclipse = Math.max(0, this.eclipse - dt); this.buffAtk = Math.max(0, this.buffAtk - dt);
@@ -576,6 +587,7 @@ export class Game {
     this.partyDmgT = Math.max(0, this.partyDmgT - dt);
     const pp = (c: string) => this.members.reduce((a, x) => Math.max(a, x.passive(c)), 0); // 同じ効果は重ならない
     p.stamMul.sprint = Math.max(0.3, 1 - pp("stam")); p.stamMul.climb = Math.max(0.3, 1 - pp("climb")); p.stamMul.glide = Math.max(0.3, 1 - pp("glide")); p.stamMul.swim = Math.max(0.3, 1 - pp("swim"));
+    { const sm = KIT2.stamMul(this); p.stamMul.sprint *= sm; p.stamMul.climb *= sm; p.stamMul.glide *= sm; p.stamMul.swim *= sm; }
     p.jumpMul = 1; p.spdMul = 1 + (this.teamMoveT > this.now ? 0.15 : 0) + (this.evMove || 0);
     for (const x of this.members) { x.critT = Math.max(0, x.critT - dt); x.leapT = Math.max(0, x.leapT - dt); x.stanceT = Math.max(0, x.stanceT - dt); x.spdT = Math.max(0, x.spdT - dt); x.healCd -= dt; if (x.charges > x.maxCharges) x.charges = x.maxCharges; if (x.cdE > 0) { x.cdE -= dt; if (x.cdE <= 0) { x.cdE = 0; x.charges = Math.min(x.maxCharges, x.charges + 1); if (x.charges < x.maxCharges) x.cdE = x.eCdFull; } } else if (x.charges < x.maxCharges) x.cdE = x.eCdFull; if (x.infuse) { x.infuse.t -= dt; if (x.infuse.t <= 0) x.infuse = null; } }
     for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); t.f(); } }
@@ -587,7 +599,7 @@ export class Game {
         if (p.mode === "air" || p.mode === "glide") { if (p.pos.y - p.groundAt(p.pos.x, p.pos.z) > 1.2) p.mode = "plunge"; }
         else if (p.mode === "ground") { if (this.atkT > 0.08) this.atkQueued = true; else this.doAttack(false); }
       }
-      if (I.atkHold) { I.atkHold = false; if (p.mode === "ground" && this.atkT <= 0.1 && this.staggerT <= 0) { if (m.def.weapon === "bow") { this.aiming = true; this.aimT = 0; } else if (p.spendStam(m.def.weapon === "catalyst" ? 50 : 20)) { this.combo = 0; this.atkT = 0.55; this.atkFrameT = 0.55; KIT.chargedAttack(this, m); } } }
+      if (I.atkHold) { I.atkHold = false; if (p.mode === "ground" && this.atkT <= 0.1 && this.staggerT <= 0) { if (m.def.weapon === "bow") { this.aiming = true; this.aimT = 0; } else if (KIT2.noCA(this, m)) { this.doAttack(false); } else if (p.spendStam(({ catalyst: 50, claymore: 0, polearm: 25 } as Record<string, number>)[m.def.weapon] ?? 20)) { this.combo = 0; this.atkT = 0.55; this.atkFrameT = 0.55; KIT.chargedAttack(this, m); } } }
       if (I.atkRelease) { I.atkRelease = false; if (this.aiming) { this.aiming = false; this.atkT = 0.3; this.atkFrameT = 0.3; KIT.aimedShot(this, m, this.aimT); } }
       if (this.aiming) { this.aimT += dt; if (!I.atkHeld && this.aimT > 0.1) { this.aiming = false; KIT.aimedShot(this, m, this.aimT); } }
       if (I.eTap || I.eHold) { const h = I.eHold; I.eTap = I.eHold = false; this.tryE(h ? "hold" : "tap"); }
@@ -596,7 +608,7 @@ export class Game {
     }
     if (this.atkT > 0) { this.atkT -= dt; if (this.atkT <= 0 && this.atkQueued) { this.atkQueued = false; this.doAttack(false); } }
     this.atkFrameT -= dt; this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;
-    KIT.updateKits(this, dt); this.updateParts(dt);
+    KIT.updateKits(this, dt); this.updateParts(dt); updateWorldFx(this, dt);
     for (const x of this.members) if (x.st2.regenUntil > this.now && !x.dead && x === this.cur) x.hp = Math.min(x.st.hp, x.hp + x.st.hp * 0.02 * dt);
     if (this.training && this.training.mode === "enemy" && this.arena && ![...this.enemies.values()].some((e) => e.alive) && !this.trainRespawn) { this.trainRespawn = true; this.later(2, () => { this.trainRespawn = false; if (this.arena && this.training) { this.arena.wave = -1; this.nextWave(); } }); }
     // projectiles
@@ -645,10 +657,25 @@ export class Game {
     this.saveT -= dt; if (this.saveT <= 0) { this.saveT = 8; if (!this.arena) S.pos = { x: p.pos.x, y: p.pos.y, z: p.pos.z }; markDirty(); persist(); }
     this.render(dt);
   }
-  holdSprintT = 0; trainRespawn = false;
+  holdSprintT = 0; trainRespawn = false; holdDir = 0;
+  selfAura: { el: ElT; t: number } | null = null; foodBuff: { v: number; until: number } | null = null;
+  extraAtk(m: Member) { return KIT2.atkBonus(this, m); }
+  extraDmg(m: Member, el: string, cat: string) { return KIT2.dmgBonus(this, m, el, cat); }
+  healTeamAbs(amt: number, quiet = false) { for (const x of this.members) if (!x.dead) x.hp = Math.min(x.st.hp, x.hp + amt); if (!quiet) this.num(this.player.pos, "+" + Math.round(amt), "#8aff8a", false); }
+  healCurAbs(amt: number) { const x = this.cur; if (x.dead) return; x.hp = Math.min(x.st.hp, x.hp + amt); this.num(this.player.pos, "+" + Math.round(amt), "#8aff8a", false); }
+  // 狙い撃ち：カメラの向きに狙う。近くの敵には少し吸いつく
+  aimInfo(): { dir: THREE.Vector3; tgt: Enemy | null; point: THREE.Vector3 } {
+    const p = this.player, f = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
+    let best: Enemy | null = null, bs = 0.975;
+    for (const e of this.enemies.values()) { if (!e.alive) continue; const d = e.pos.clone().sub(p.pos).setY(0); const l = d.length(); if (l > 30 || l < 0.5) continue; const c = d.dot(f) / l; if (c > bs) { bs = c; best = e; } }
+    const from = p.pos.clone().setY(p.pos.y + 1.1);
+    if (best) { const pt = best.pos.clone().setY(best.pos.y + (best.body === "wisp" ? 1.3 : 0.7) * best.def.scale); return { dir: pt.clone().sub(from).normalize(), tgt: best, point: pt }; }
+    const pt = from.clone().addScaledVector(f, 11); pt.y += 0.4;
+    return { dir: pt.clone().sub(from).normalize(), tgt: null, point: pt };
+  }
   doAttack(_charged: boolean) {
     const m = this.cur, n = KIT.naCount(m), step = this.combo % n, dur = KIT.NA_DUR[m.def.weapon] || KIT.NA_DUR.sword;
-    this.atkT = dur[step] || 0.35; this.atkFrameT = this.atkT; this.comboT = this.atkT + 0.6; this.combo++;
+    this.atkT = (dur[step] || 0.35) / (1 + KIT2.atkSpd(this, m)); this.atkFrameT = this.atkT; this.comboT = this.atkT + 0.6; this.combo++;
     KIT.normalAttack(this, m, step);
   }
   render(dt: number) {
