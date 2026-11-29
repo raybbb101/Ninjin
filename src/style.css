@@ -175,3 +175,7 @@ h3 { color: var(--gold); font-size: 15px; margin: 14px 0 6px; } .daily { display
 .tal.locked { opacity: .6; filter: grayscale(.5); }
 
 .wr .conv { font-size: 34px; color: #8ad0ff; text-shadow: 0 0 8px #4a9aff; height: 60px; display: flex; align-items: center; justify-content: center; }
+
+.begsel.four { display: flex; flex-wrap: wrap; gap: 4px; }
+.begsel.four .bs { width: 64px; }
+.begsel.four .bs:not(.on) { opacity: .55; }

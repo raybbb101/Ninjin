@@ -16,18 +16,21 @@ export const ELS_WITH_5 = () => ELS.filter((e) => charsOfEl(e, 5).length > 0);
 // 祈願に出る★4キャラ（配布の★4キャラも出る。覚醒は祈願で重ねて解放）
 export const FOUR_CHARS = () => CHARS.filter((c) => c.rarity === 4);
 export function beg() { const G: any = S.gacha; G.beg ||= { sel: "", n: 0, done: false }; return G.beg as { sel: string; n: number; done: boolean }; }
-export interface GSel { el: El; target: Partial<Record<El, string>>; weapon: string; fate: number; month: string; sandBought: number }
+export interface GSel { el: El; target: Partial<Record<El, string>>; weapon: string; fate: number; month: string; sandBought: number; four: string[] }
 export function gsel(): GSel {
   const G: any = S.gacha;
   G.sel ||= { el: "fire", target: {}, weapon: "", fate: 0, month: "", sandBought: 0 };
   for (const e of ELS_WITH_5()) if (!G.sel.target[e]) G.sel.target[e] = charsOfEl(e, 5)[0].id;
   if (!G.sel.weapon && FIVE_WEAPONS().length) G.sel.weapon = FIVE_WEAPONS()[0].id;
   if (ELS_WITH_5().length && !ELS_WITH_5().includes(G.sel.el)) G.sel.el = ELS_WITH_5()[0];
+  // 確率アップの★4（4人まで選べる）
+  const ids = FOUR_CHARS().map((c) => c.id); G.sel.four = (G.sel.four || []).filter((id: string) => ids.includes(id)).slice(0, 4);
+  if (!G.sel.four.length) G.sel.four = ids.slice(-4);
   return G.sel;
 }
 export const BANNER_INFO: Record<BannerId, { name: string; ticket: string; desc: string }> = {
   beginner: { name: "はじめての願い", ticket: "ticket_s", desc: "最大50回。50回以内に、自分で選んだ★5キャラが必ず1人手に入る！" },
-  char: { name: "キャラ祈願", ticket: "ticket_g", desc: "キャラクターの祈願。★4キャラは全員が登場（配布キャラも出るので、重ねて覚醒を解放できます）。★4のうち50%は選んだ元素の★4キャラ。★3は武器がまだないため、自動で星砂15個に変わります。10回に1回は必ず★4以上！" },
+  char: { name: "キャラ祈願", ticket: "ticket_g", desc: "キャラクターの祈願。★4キャラは全員が登場（配布キャラも出るので、重ねて覚醒を解放できます）。自分で選んだ★4キャラ4人は確率アップ（★4のうち50%は、選んだ4人のだれか）。★3は武器がまだないため、自動で星砂15個に変わります。10回に1回は必ず★4以上！" },
   weapon: { name: "武器祈願", ticket: "ticket_g", desc: "武器だけが出る。欲しい★5武器を指定できる。すり抜けは最大2回まで、3回目の★5は必ず指定武器！" },
 };
 export interface Pull { kind: "char" | "weapon"; id: string; rarity: number; isNew?: boolean; cons?: number; dust: number; sand?: number; lost?: boolean; conv?: boolean }
@@ -57,7 +60,7 @@ export function pull(b: BannerId): Pull {
   } else if (rarity === 4) {
     G.p4[b] = 0;
     if (b === "weapon") id = pick(WEAPONS.filter((w) => w.rarity === 4)).id;
-    else { kind = "char"; const mine = b === "char" && ELS_WITH_5().length ? charsOfEl(sel.el, 4) : []; id = mine.length && rnd() < 0.5 ? pick(mine).id : pick(FOUR_CHARS()).id; }
+    else { kind = "char"; const mine = b === "char" ? FOUR_CHARS().filter((c) => sel.four.includes(c.id)) : []; id = mine.length && rnd() < 0.5 ? pick(mine).id : pick(FOUR_CHARS()).id; }
   } else id = pick(WEAPONS.filter((w) => w.rarity === 3)).id;
   const res: Pull = { kind, id, rarity, dust: 0, lost };
   if (kind === "char") { const r = addChar(id); res.isNew = r.isNew; res.cons = r.cons; if (!r.isNew) res.dust = rarity === 5 ? (r.cons < 0 ? 25 : 10) : r.cons < 0 ? 5 : 2; }
@@ -80,8 +83,8 @@ export function wish(b: BannerId, n: number): Pull[] | string {
 export const SHOP = [
   { id: "g_dust", give: "ticket_g", cost: "dust", price: 5, limit: 0, note: "制限なし" },
   { id: "s_dust", give: "ticket_s", cost: "dust", price: 5, limit: 0, note: "制限なし" },
-  { id: "g_sand", give: "ticket_g", cost: "sand", price: 75, limit: 5, note: "毎月5枚まで" },
-  { id: "s_sand", give: "ticket_s", cost: "sand", price: 75, limit: 5, note: "毎月5枚まで" },
+  { id: "g_sand", give: "ticket_g", cost: "sand", price: 100, limit: 0, note: "制限なし" },
+  { id: "s_sand", give: "ticket_s", cost: "sand", price: 100, limit: 0, note: "制限なし" },
   { id: "ore_sand", give: "ore3", cost: "sand", price: 100, limit: 0, note: "制限なし" },
   { id: "exp_sand", give: "exp3", cost: "sand", price: 60, limit: 0, note: "制限なし" },
 ];
