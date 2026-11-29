@@ -462,7 +462,7 @@ export class Menus {
   }
   // ---------------- npc / world ----------------
   dialog(lines: [string, string][], done: () => void) {
-    this.cur?.remove(); this.cur = null; this.g.dialogOpen = true; let i = 0;
+    this.cur?.remove(); this.cur = null; this.onChange = null; this.g.paused = false; this.g.dialogOpen = true; let i = 0;
     const box = h("div", { class: "dlg" }); this.ui.append(box);
     const show = () => { if (i >= lines.length) { box.remove(); this.g.dialogOpen = false; done(); return; } const [sp, tx] = lines[i]; clear(box); const ch = CHARS.find((c) => c.name === sp) || (sp === "ソラ" ? charById("sora") : null); box.append(ch ? portrait(ch.look, ch.weapon, 3, ch.id) : h("div", { class: "nop" }), h("div", { class: "dt" }, h("b", {}, sp), h("p", {}, tx), h("small", {}, "タップで次へ ▼"))); };
     box.onclick = () => { i++; show(); }; show();

@@ -240,15 +240,15 @@ export function dmgTaken4(g: Game, m: Member, dmg: number, el: string) {
   void m; return dmg;
 }
 export function onHit4(g: Game, e: Enemy, h: Hit) {
-  const m = g.members.find((x) => x.id === h.src); if (!m) return;
+  const m = g.members.find((x) => x.id === h.src); if (!m || h.tag === "extra") return;
   // 剣の雨（出場中のキャラの通常攻撃）
   if (S4.rain && h.cat === "na" && m === g.cur && g.now >= S4.rain.cdT) { S4.rain.cdT = g.now + 1; rainVolley(g, e); }
   // ノクトがいるとき：タクミ覚醒6
   if (S4.nocto && h.cat === "na" && m === g.cur && S4.nocto.m.cOn(6) && (S4.nocto.m.st2.c6T || 0) < g.now) { S4.nocto.m.st2.c6T = g.now + 0.5; g.sendHit(e, makeHit(g, S4.nocto.m, 0.3, "volt", "skill", "c6", 2.5)); }
   // タクミ覚醒1：ノクトがいないとき
-  if (m.id === "takumi" && h.cat === "na" && !S4.nocto && m.cOn(1)) g.sendHit(e, makeHit(g, m, 0.22, "volt", "na", "c1", 99));
+  if (m.id === "takumi" && h.cat === "na" && !S4.nocto && m.cOn(1)) g.sendHit(e, makeHit(g, m, 0.22, "volt", "na", "c1", 99, { tag: "extra" }));
   // ミヤビ：通常攻撃で宝晶
-  if (m.id === "miyabi" && h.cat === "na") { S4.jade = Math.min(maxJade(m), S4.jade + 1); if (m.cOn(1)) g.hitCircle(e.pos, 1.8, { ...h, mv: h.mv * 0.5, icd: h.icd + "c1" }); }
+  if (m.id === "miyabi" && h.cat === "na") { S4.jade = Math.min(maxJade(m), S4.jade + 1); if (m.cOn(1)) g.hitCircle(e.pos, 1.8, { ...h, mv: h.mv * 0.5, icd: h.icd + "c1", tag: "extra" }); }
 }
 // 閃元素の反応（タクミ）
 bus.on("reaction", (name: string, pid: number, e?: Enemy) => {
