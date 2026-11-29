@@ -13,7 +13,8 @@ export const FIVE_WEAPONS = () => WEAPONS.filter((w) => w.rarity === 5);
 export const charsOfEl = (el: El, r: number) => CHARS.filter((c) => c.el === el && c.rarity === r && !c.dist);
 export const ELS_WITH_5 = () => ELS.filter((e) => charsOfEl(e, 5).length > 0);
 // 祈願に出る★4キャラ（配布キャラは出ない）
-export const FOUR_CHARS = () => CHARS.filter((c) => c.rarity === 4 && !c.dist);
+// 祈願に出る★4キャラ（配布の★4キャラも出る。覚醒は祈願で重ねて解放）
+export const FOUR_CHARS = () => CHARS.filter((c) => c.rarity === 4);
 export function beg() { const G: any = S.gacha; G.beg ||= { sel: "", n: 0, done: false }; return G.beg as { sel: string; n: number; done: boolean }; }
 export interface GSel { el: El; target: Partial<Record<El, string>>; weapon: string; fate: number; month: string; sandBought: number }
 export function gsel(): GSel {
@@ -26,7 +27,7 @@ export function gsel(): GSel {
 }
 export const BANNER_INFO: Record<BannerId, { name: string; ticket: string; desc: string }> = {
   beginner: { name: "はじめての願い", ticket: "ticket_s", desc: "最大50回。50回以内に、自分で選んだ★5キャラが必ず1人手に入る！" },
-  char: { name: "キャラ祈願", ticket: "ticket_g", desc: "キャラクターの祈願。いまは★4キャラ（ミオ・ルガ・ヨウタ・キョウカ）が登場。★5キャラはまだいないので、★5の枠は★4キャラになります。★3は武器がまだないため、自動で星砂15個に変わります。10回に1回は必ず★4以上！" },
+  char: { name: "キャラ祈願", ticket: "ticket_g", desc: "キャラクターの祈願。いまは★4キャラ全員（ヒナタ・レン・シオン・ミオ・ルガ・ヨウタ・キョウカ）が登場。配布キャラも出るので、重ねて覚醒を解放できます。★5キャラはまだいないので、★5の枠は★4キャラになります。★3は武器がまだないため、自動で星砂15個に変わります。10回に1回は必ず★4以上！" },
   weapon: { name: "武器祈願", ticket: "ticket_g", desc: "武器だけが出る。欲しい★5武器を指定できる。すり抜けは最大2回まで、3回目の★5は必ず指定武器！" },
 };
 export interface Pull { kind: "char" | "weapon"; id: string; rarity: number; isNew?: boolean; cons?: number; dust: number; sand?: number; lost?: boolean; conv?: boolean }
