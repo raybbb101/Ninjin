@@ -1,4 +1,4 @@
-import { h, $, clear, stars, RCOL } from "./dom";
+import { h, $, clear, stars, RCOL, artImg } from "./dom";
 import { S, has, addItem, useItem, markDirty, persist, allChars, weaponOf, relicByUid, ownerOfWeapon, ownerOfRelic, exportSave, importSave, resetSave, newWeapon, addChar } from "../game/state";
 import { CHARS, charById, WEAPON_TYPE_NAME, ROLE_NAME } from "../data/characters";
 import { weaponById, WEAPONS } from "../data/weapons";
@@ -74,8 +74,8 @@ export class Menus {
       for (const d of list) { const pc = portrait(d.look, d.weapon, 2, d.id); side.append(h("div", { class: "ci" + (d.id === this.selChar ? " on" : ""), style: `--r:${RCOL[d.rarity]}`, onclick: () => { this.selChar = d.id; render(); } }, pc, h("span", {}, d.name), h("i", { style: `background:${EL_INFO[d.el].color}` }))); }
       const d = charById(this.selChar), cs = S.chars[d.id];
       const tabs = h("div", { class: "tabs" }); for (const [k, l] of [["info", "属性"], ["level", "レベル"], ["weapon", "武器"], ["relic", "遺紋"], ["talent", "天賦"], ["cons", "覚醒"]]) tabs.append(h("div", { class: "tab" + (this.tab === k ? " on" : ""), onclick: () => { this.tab = k; render(); } }, l));
-      const art = fullBody(d.look, d.weapon, 4, d.id); art.className = "fullart";
-      const head = h("div", { class: "chead" }, art, h("div", {}, h("div", { class: "cname" }, d.name, h("small", { style: `color:${RCOL[d.rarity]}` }, " " + stars(d.rarity))), h("div", { class: "ctitle" }, d.title), h("div", { class: "ctags" }, h("span", { class: "eltag", style: `background:${EL_INFO[d.el].color}` }, EL_INFO[d.el].name), h("span", {}, WEAPON_TYPE_NAME[d.weapon]), h("span", {}, `Lv.${cs.lvl}/${ASC_CAP[cs.asc]}`), cs.cons ? h("span", {}, `覚醒${cs.cons}`) : null)));
+      const art = artImg(d.id, "standart big") || (() => { const c = fullBody(d.look, d.weapon, 4, d.id); c.className = "fullart"; return c; })();
+      const head = h("div", { class: "chead" + (artImg(d.id) ? " witharts" : "") }, art, h("div", {}, h("div", { class: "cname" }, d.name, h("small", { style: `color:${RCOL[d.rarity]}` }, " " + stars(d.rarity))), h("div", { class: "ctitle" }, d.title), h("div", { class: "ctags" }, h("span", { class: "eltag", style: `background:${EL_INFO[d.el].color}` }, EL_INFO[d.el].name), h("span", {}, WEAPON_TYPE_NAME[d.weapon]), h("span", {}, `Lv.${cs.lvl}/${ASC_CAP[cs.asc]}`), cs.cons ? h("span", {}, `覚醒${cs.cons}`) : null)));
       const main = h("div", { class: "cmain" }, head, tabs, this.charTab(d.id, render));
       body.append(side, main);
     };
@@ -254,10 +254,25 @@ export class Menus {
     ov.onclick = () => { t = 99; }; requestAnimationFrame(step);
   }
   wishResults(res: Pull[]) {
+    const reveal = res.filter((r) => r.kind === "char" && r.rarity >= 4 && artImg(r.id)).sort((a, b) => b.rarity - a.rarity);
+    if (reveal.length) { this.charReveal(reveal, () => this.wishGrid(res)); return; }
+    this.wishGrid(res);
+  }
+  charReveal(list: Pull[], done: () => void) {
+    let i = 0; const ov = h("div", { class: "reveal" }); this.ui.append(ov);
+    const show = () => {
+      if (i >= list.length) { ov.remove(); done(); return; }
+      const r = list[i], d = charById(r.id); clear(ov);
+      ov.style.setProperty("--c", EL_INFO[d.el].color); ov.style.setProperty("--r", RCOL[r.rarity]);
+      ov.append(h("div", { class: "rv-bg" }), artImg(r.id, "standart rv-art")!, h("div", { class: "rv-txt" }, h("div", { class: "rv-st" }, stars(r.rarity)), h("div", { class: "rv-nm" }, d.name), h("div", { class: "rv-tt" }, d.title), h("span", { class: "eltag", style: `background:${EL_INFO[d.el].color}` }, EL_INFO[d.el].name + "・" + WEAPON_TYPE_NAME[d.weapon]), r.isNew ? h("div", { class: "rv-new" }, "NEW") : h("small", {}, r.cons && r.cons > 0 ? `覚醒${r.cons}` : "")), h("small", { class: "rv-tap" }, "タップで次へ ▶"));
+    };
+    ov.onclick = () => { i++; show(); }; show();
+  }
+  wishGrid(res: Pull[]) {
     const g = h("div", { class: "wres" });
     for (const r of res.sort((a, b) => b.rarity - a.rarity)) {
       const isC = r.kind === "char", nm = isC ? charById(r.id).name : weaponById(r.id).name;
-      const art = isC ? portrait(charById(r.id).look, charById(r.id).weapon, 3, r.id) : weaponIcon(weaponById(r.id).type, RCOL[r.rarity], 3);
+      const art = isC ? artImg(r.id, "standart wr-art") || portrait(charById(r.id).look, charById(r.id).weapon, 3, r.id) : weaponIcon(weaponById(r.id).type, RCOL[r.rarity], 3);
       g.append(h("div", { class: "wr r" + r.rarity, style: `--r:${RCOL[r.rarity]}` }, art, h("div", {}, nm), h("small", {}, stars(r.rarity)), r.isNew ? h("b", { class: "new" }, "NEW") : null, r.cons && r.cons > 0 ? h("small", {}, `覚醒${r.cons}`) : null, r.dust ? h("small", {}, `星屑+${r.dust}`) : null, r.sand ? h("small", {}, `星砂+${r.sand}`) : null, r.lost ? h("small", { class: "new" }, "すり抜け") : null));
     }
     this.panel("祈願結果", h("div", {}, g, h("button", { class: "primary", onclick: () => this.gacha() }, "OK")), "wide");
@@ -278,8 +293,8 @@ export class Menus {
   }
   charInfo(id: string, back?: () => void) {
     const d = charById(id), b90 = charBase(d, 90, 6), body = h("div", { class: "cinfo" });
-    const art = fullBody(d.look, d.weapon, 4, d.id); art.className = "fullart";
-    body.append(h("div", { class: "chead" }, art, h("div", {}, h("div", { class: "cname" }, d.name, h("small", { style: `color:${RCOL[d.rarity]}` }, " " + stars(d.rarity))), h("div", { class: "ctitle" }, d.title), h("div", { class: "ctags" }, h("span", { class: "eltag", style: `background:${EL_INFO[d.el].color}` }, EL_INFO[d.el].name), h("span", {}, WEAPON_TYPE_NAME[d.weapon])), h("p", { class: "bio" }, d.bio))));
+    const art = artImg(d.id, "standart big") || (() => { const c = fullBody(d.look, d.weapon, 4, d.id); c.className = "fullart"; return c; })();
+    body.append(h("div", { class: "chead witharts" }, art, h("div", {}, h("div", { class: "cname" }, d.name, h("small", { style: `color:${RCOL[d.rarity]}` }, " " + stars(d.rarity))), h("div", { class: "ctitle" }, d.title), h("div", { class: "ctags" }, h("span", { class: "eltag", style: `background:${EL_INFO[d.el].color}` }, EL_INFO[d.el].name), h("span", {}, WEAPON_TYPE_NAME[d.weapon])), h("p", { class: "bio" }, d.bio))));
     body.append(h("h3", {}, "Lv.90のステータス"), h("div", { class: "ctab" }, ...[["HP", fmt(b90.hp)], ["攻撃力", fmt(b90.atk)], ["防御力", fmt(b90.def)], ["突破ボーナス", `${STAT_NAME[d.asc.k] || d.asc.k} +${FLAT.has(d.asc.k) ? d.asc.v : pct(d.asc.v)}`]].map(([k, v]) => h("div", { class: "row" }, h("span", {}, k), h("b", {}, v)))));
     const tl = (t: string, ds: string) => h("div", { class: "tal" }, h("div", { class: "tn" }, t), h("small", {}, ...ds.split("\n").flatMap((x, j) => (j ? [h("br"), x] : [x]))));
     body.append(h("h3", {}, "天賦"), tl(`通常攻撃「${d.na.name}」`, d.na.desc), tl(`スキル「${d.skill.name}」`, d.skill.desc), tl(`奥義「${d.burst.name}」`, d.burst.desc), ...d.passives.map((p) => tl(`固有天賦「${p.name}」`, p.desc)));
@@ -290,7 +305,7 @@ export class Menus {
   genderPick(done: (g: "m" | "f") => void) {
     const ov = h("div", { class: "cardov" });
     const pick = (g: "m" | "f") => { if (!confirm(`${g === "m" ? "カナタ（男の子）" : "ハルカ（女の子）"}でいい？ あとから変えることはできないよ。`)) return; ov.remove(); done(g); };
-    applyMcGender("m"); const am = fullBody(charById("mc").look, "sword", 3, "mc_m"); applyMcGender("f"); const af = fullBody(charById("mc").look, "sword", 3, "mc_f");
+    const am = artImg("mc", "standart pick", "m")!, af = artImg("mc", "standart pick", "f")!;
     ov.append(h("div", { class: "ct" }, "旅人の姿を選んでね"), h("small", { class: "picked" }, "性別だけが違い、能力やスキルは同じです。選んだあとは変えられません。"),
       h("div", { class: "cards" }, h("div", { class: "card", onclick: () => pick("m") }, am, h("div", { class: "cn" }, "カナタ"), h("small", {}, "男の子")), h("div", { class: "card", onclick: () => pick("f") }, af, h("div", { class: "cn" }, "ハルカ"), h("small", {}, "女の子"))));
     this.ui.append(ov);
@@ -301,7 +316,7 @@ export class Menus {
       clear(body);
       for (const m of MAILS) {
         const got = S.mail[m.id] === 2;
-        body.append(h("div", { class: "mitem" + (got ? " got" : "") }, h("div", { class: "mh" }, h("b", {}, m.title), h("small", {}, `${m.from}　${m.date}`)), h("p", {}, ...m.body.split("\n").flatMap((l, i) => (i ? [h("br"), l] : [l]))), h("div", { class: "cost" }, ...Object.entries(m.items).map(([k, v]) => h("span", {}, k.startsWith("char:") ? `キャラクター「${k === "char:mc" ? "旅人" : charById(k.slice(5))?.name}」` : `${itemName(k)} ×${fmt(v)}`))), h("button", { class: got ? "" : "primary", disabled: got, onclick: () => { const give = () => { for (const [k, v] of Object.entries(m.items)) { if (k.startsWith("char:")) addChar(k.slice(5)); else addItem(k, v); } S.mail[m.id] = 2; markDirty(); persist(true); bus.emit("toast", "受け取りました！"); render(); }; if (m.items["char:mc"] && !S.flags.mcGender) this.genderPick((gd) => { S.flags.mcGender = gd; applyMcGender(gd); give(); }); else give(); } }, got ? "受け取り済み" : "受け取る")));
+        body.append(h("div", { class: "mitem" + (got ? " got" : "") }, h("div", { class: "mh" }, h("b", {}, m.title), h("small", {}, `${m.from}　${m.date}`)), h("p", {}, ...m.body.split("\n").flatMap((l, i) => (i ? [h("br"), l] : [l]))), h("div", { class: "cost" }, ...Object.entries(m.items).map(([k, v]) => h("span", {}, k.startsWith("char:") ? `キャラクター「${k === "char:mc" ? "旅人" : charById(k.slice(5))?.name}」` : `${itemName(k)} ×${fmt(v)}`))), h("button", { class: got ? "" : "primary", disabled: got, onclick: () => { const give = () => { for (const [k, v] of Object.entries(m.items)) { if (k.startsWith("char:")) addChar(k.slice(5)); else addItem(k, v); } S.mail[m.id] = 2; markDirty(); persist(true); bus.emit("toast", "受け取りました！"); render(); }; if (m.items["char:mc"] && !S.flags.mcGender) this.genderPick((gd) => { S.flags.mcGender = gd; applyMcGender(gd); (window as any).NINJIN_MCG = gd; give(); }); else give(); } }, got ? "受け取り済み" : "受け取る")));
       }
     };
     this.onChange = render; render();

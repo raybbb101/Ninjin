@@ -11,15 +11,15 @@ import { ensureDaily, resolveTarget } from "./game/quests";
 import { POIS, byId } from "./world/worldgen";
 import { bus } from "./core/events";
 import { EL_INFO } from "./data/elements";
-import { h } from "./ui/dom";
+import { h, artImg } from "./ui/dom";
 import { initSfx } from "./ui/sfx";
 import { applyMcGender, charById } from "./data/characters";
 import { fullBody } from "./gfx/charsprite";
 // はじめての起動：旅人の姿を選ぶ（メール「旅のはじまり」の受け取り）
 function pickGender(): Promise<void> {
   return new Promise((res) => {
-    const ov = h("div", { class: "cardov", style: "z-index:60" });
-    const mk = (g: "m" | "f", nm: string, sub: string) => { applyMcGender(g); const art = fullBody(charById("mc").look, "sword", 3, "mc_" + g); return h("div", { class: "card", onclick: () => { if (!confirm(`${nm}（${sub}）でいい？ あとから変えることはできないよ。`)) return; S.flags.mcGender = g; applyMcGender(g); addChar("mc"); S.mail["mc_gift"] = 2; markDirty(); persist(true); ov.remove(); res(); } }, art, h("div", { class: "cn" }, nm), h("small", {}, sub)); };
+    const ov = h("div", { class: "cardov", style: "z-index:60;background:#14112a" });
+    const mk = (g: "m" | "f", nm: string, sub: string) => { const art = artImg("mc", "standart pick", g)!; return h("div", { class: "card", onclick: () => { if (!confirm(`${nm}（${sub}）でいい？ あとから変えることはできないよ。`)) return; S.flags.mcGender = g; applyMcGender(g); (window as any).NINJIN_MCG = g; addChar("mc"); S.mail["mc_gift"] = 2; markDirty(); persist(true); ov.remove(); res(); } }, art, h("div", { class: "cn" }, nm), h("small", {}, sub)); };
     ov.append(h("div", { class: "ct" }, "七彩の旅人の姿を選んでね"), h("small", { class: "picked" }, "性別だけが違い、能力やスキルは同じです。選んだあとは変えられません。"), h("div", { class: "cards" }, mk("m", "カナタ", "男の子"), mk("f", "ハルカ", "女の子")));
     document.body.append(ov);
   });
@@ -34,7 +34,7 @@ async function start() {
   const had = loadSave(); ensureDaily();
   // v0.5：キャラクター全面リニューアル（古いキャラは削除）
   if (!S.flags.v05) { S.chars = {}; S.party = []; S.flags.trials = {}; S.flags.tog = {}; S.flags.v05 = 1; S.flags.renewal = 1; markDirty(); persist(true); }
-  if (S.flags.mcGender) applyMcGender(S.flags.mcGender);
+  if (S.flags.mcGender) { applyMcGender(S.flags.mcGender); (window as any).NINJIN_MCG = S.flags.mcGender; }
   if (!Object.keys(S.chars).length) await pickGender();
   await step(0.3, "エフェクトを読み込み中…");
   await loadSheets("./fx/");
@@ -44,7 +44,7 @@ async function start() {
   const hud = new Hud(g, (n, a) => menus.open(n, a));
   const ov = new Overlay(document.getElementById("overlay") as HTMLCanvasElement, g);
   const net = new Net(g); (window as any).NINJIN_NET = net; (window as any).NINJIN = g;
-  (window as any).NINJIN_DBG = { S, POIS, byId, resolveTarget, addChar };
+  (window as any).NINJIN_DBG = { S, POIS, byId, resolveTarget, addChar }; (window as any).NINJIN_MENUS = menus;
   initSfx();
   // warm up a few frames so chunks are built before the title fades
   for (let i = 0; i < 14; i++) g.view.update(g.player.pos.x, g.player.pos.z, 0);

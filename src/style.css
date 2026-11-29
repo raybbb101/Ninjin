@@ -152,3 +152,15 @@ h3 { color: var(--gold); font-size: 15px; margin: 14px 0 6px; } .daily { display
 .nums { background: rgba(0,0,0,.25); border-radius: 8px; padding: 4px 8px; margin: 4px 0; } .nums .row { font-size: 12px; padding: 3px 2px; }
 .tal .desc { line-height: 1.6; }
 .card canvas { width: 96px; image-rendering: pixelated; }
+
+.standart { image-rendering: auto; object-fit: contain; pointer-events: none; user-select: none; }
+.chead.witharts { align-items: flex-end; } .standart.big { height: min(46vh, 300px); width: auto; filter: drop-shadow(0 6px 16px rgba(0,0,0,.5)); margin: -6px 0 -10px; }
+.standart.pick { height: min(52vh, 300px); width: auto; } .card .standart.pick { width: auto; }
+.wr .wr-art { height: 84px; width: auto; object-fit: cover; object-position: top; }
+.reveal { position: fixed; inset: 0; z-index: 45; display: flex; align-items: center; justify-content: center; gap: 24px; overflow: hidden; animation: pop .35s; }
+.rv-bg { position: absolute; inset: 0; background: radial-gradient(ellipse at 40% 50%, color-mix(in srgb, var(--c) 55%, #14112a), #0a0816 70%); }
+.rv-art { position: relative; height: 92vh; width: auto; filter: drop-shadow(0 0 30px color-mix(in srgb, var(--c) 70%, transparent)); animation: slidein .5s; }
+.rv-txt { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 180px; } .rv-st { color: var(--r); font-size: 26px; letter-spacing: 2px; } .rv-nm { font-size: 40px; font-weight: 900; text-shadow: 0 2px 8px #000; } .rv-tt { color: var(--sub); } .rv-new { color: #ff6a8a; font-weight: bold; font-size: 20px; }
+.rv-tap { position: absolute; right: 18px; bottom: 14px; color: var(--sub); }
+@media (max-height: 500px) { .standart.big { height: 150px; } .rv-nm { font-size: 30px; } }
+.rv-txt .eltag { align-self: flex-start; }
