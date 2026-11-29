@@ -8,6 +8,7 @@ import { rowVal } from "./kitdeps";
 import { KIT_HOOKS, tv, particles, groundRing } from "./kits";
 import { extraOn } from "./state";
 import { bus } from "../core/events";
+import { WF, freezeWater } from "./worldfx";
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const fwd = (g: Game) => V(Math.sin(g.player.face), 0, Math.cos(g.player.face));
@@ -19,6 +20,8 @@ function ring(g: Game, c: THREE.Vector3, r: number, color: number) {
   const mesh = new THREE.Mesh(new THREE.RingGeometry(r - 0.3, r, 48), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }));
   mesh.rotation.x = -Math.PI / 2; mesh.position.set(c.x, c.y + 0.1, c.z); mesh.renderOrder = 4; g.gfx.scene.add(mesh); return mesh;
 }
+// ユキナの氷の足場：レンより少しだけ短い
+export const YUKINA_ICE = 6;
 const S3 = {
   guard: null as null | { m: Member; t: number; fx: any; healCd: number },
   dress: null as null | { m: Member; t: number; ext: number; fx: any },
@@ -50,10 +53,12 @@ function skill3(g: Game, m: Member, mode: "tap" | "hold" | "release"): boolean {
   if (m.id === "yukina") {
     if (mode === "release") return true;
     faceToward(g, 6); const c = p.pos.clone().addScaledVector(fwd(g), 2.2); c.y = Math.max(g.player.groundAt(c.x, c.z), p.pos.y - 3);
+    if (c.y < 0) c.y = 0.05;
     g.fxAt("sigil-burst", c, "frost", 1.3); g.fxAt("ice-spray", p.pos.clone().setY(p.pos.y + 0.4), "frost", 0.9, false, { dir: fwd(g) }); g.shake(0.2);
     const n = g.hitCircle(c, 3.6, makeHit(g, m, tv(m, "skill", "スキルダメージ"), "frost", "skill", "E", 0, { kb: 0.8 }));
     if (n) particles(g, c, "frost", 4);
     if (S3.field) endField(g, false);
+    for (let a = 0; a < 6.28; a += 0.9) for (const d of [0, 1.8, 3.2]) freezeWater(g, c.x + Math.sin(a) * d, c.z + Math.cos(a) * d, 1.8, YUKINA_ICE);
     S3.field = { m, pos: c, t: 10, r: 5, mesh: ring(g, c, 5, 0x9ae8ff), fxT: 0 };
     if (m.cOn(6)) g.later(0.3, () => spiritBlade(g, m, c, 1, 0));
     return true;
@@ -280,3 +285,12 @@ KIT_HOOKS.naEl = naEl; KIT_HOOKS.naRange = naRange;
 KIT_HOOKS.caStam = (m: Member) => (m.id === "yuzuru" && m.cOn(2) ? 0.8 : 1);
 KIT_HOOKS.charges3 = (m: Member) => (m.id === "teo" && m.cOn(1) ? 1 : 0);
 KIT_HOOKS.cd3 = (m: Member) => { const g = (window as any).NINJIN as Game; return g && S3.field && m.cOn && mem(g, "yukina")?.cOn(2) && inField(g) ? 0.85 : 1; };
+
+// ユキナの技・雪華陣の霜元素付与の攻撃は、強い氷の足場を作る
+WF.strongFrost = (g: Game, h: any) => {
+  if (h.el !== "frost") return 0;
+  if (h.src === "yukina" && (h.cat === "skill" || h.cat === "burst")) return YUKINA_ICE;
+  const m = g.members.find((x) => x.id === h.src);
+  if (m && meleeW(m) && ["na", "ca", "plunge"].includes(h.cat) && (inField(g) || S3.infT > g.now) && !(S3.dress && S3.dress.m === m)) return YUKINA_ICE;
+  return 0;
+};

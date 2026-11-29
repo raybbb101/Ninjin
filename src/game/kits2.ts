@@ -52,7 +52,7 @@ export function meleeNA(g: Game, m: Member, step: number, mv: number) {
     n = g.hitArc(p.pos, p.face, 2.9 * rr, 1.25, makeHit(g, m, mv, ie, "na", "na", 2.5, { kb: 0.45, blunt: true, strong: step === naN(m) - 1 } as any));
     if (n) g.shake(0.06);
   }
-  afterNA(g, m, step, n, mv);
+  KIT_HOOKS.afterNA(g, m, step, n, mv);
 }
 const naN = (m: Member) => m.def.na.rows.filter((r) => /^\d段ダメージ$/.test(r.label)).length;
 // 通常攻撃が当たったあと（全員）

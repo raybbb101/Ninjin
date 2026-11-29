@@ -105,7 +105,7 @@ export class Game {
   enemiesNear(pos: THREE.Vector3, r: number) { const out: Enemy[] = []; for (const e of this.enemies.values()) if (e.alive && dist2(e.pos.x, e.pos.z, pos.x, pos.z) < (r + e.radius) ** 2 && Math.abs(e.pos.y - pos.y) < 6 + r) out.push(e); return out; }
   aoe(pos: THREE.Vector3, r: number, f: (e: Enemy) => void) { for (const e of this.enemiesNear(pos, r)) f(e); }
   sendHit(e: Enemy, h: Hit) {
-    this.elementAt(e.pos, h.el);
+    this.elementAt(e.pos, h.el, 1.5, h);
     if (this.ev?.special.has("vamp") && this.now - this.ev.vampCd > 1) { this.ev.vampCd = this.now; const m = this.cur; if (!m.dead) m.hp = Math.min(m.st.hp, m.hp + m.st.hp * 0.015); }
     if (this.role === "guest") { this.net?.send({ t: "hit", id: e.id, h }); e.hurtFlash = 0.15; }
     else applyHit(this, e, h);
@@ -113,11 +113,11 @@ export class Game {
     if (h.pid === this.pid) KIT3.onHit3(this, e, h);
   }
   rollCrit(e: Enemy, h: Hit) { if ((h as any).fc) return true; const frost = e.aura?.el === "frost" || e.frozen > 0; return Math.random() < h.cr + (frost ? (h as any).frostCr || 0 : 0) + KIT2.critAdd(this, e, h); }
-  hitCircle(c: THREE.Vector3, r: number, h: Hit) { let n = 0; for (const e of this.enemiesNear(c, r)) { this.sendHit(e, { ...h, crit: this.rollCrit(e, h) }); n++; } this.elementAt(c, h.el, r); return n; }
+  hitCircle(c: THREE.Vector3, r: number, h: Hit) { let n = 0; for (const e of this.enemiesNear(c, r)) { this.sendHit(e, { ...h, crit: this.rollCrit(e, h) }); n++; } this.elementAt(c, h.el, r, h); return n; }
   hitArc(c: THREE.Vector3, face: number, r: number, arc: number, h: Hit) {
     let n = 0; const fx = Math.sin(face), fz = Math.cos(face);
     for (const e of this.enemiesNear(c, r)) { const dx = e.pos.x - c.x, dz = e.pos.z - c.z, l = Math.hypot(dx, dz) || 1; if ((dx * fx + dz * fz) / l > Math.cos(arc) || l < 1) { this.sendHit(e, { ...h, crit: this.rollCrit(e, h) }); n++; this.fxAt("hit-spark", e.pos.clone().setY(e.pos.y + 0.9), h.el, 0.8); } }
-    this.elementAt(c.clone().add(new THREE.Vector3(fx * r * 0.6, 0, fz * r * 0.6)), h.el, r * 0.6);
+    this.elementAt(c.clone().add(new THREE.Vector3(fx * r * 0.6, 0, fz * r * 0.6)), h.el, r * 0.6, h);
     if (n) this.hitStop(0.04);
     return n;
   }
@@ -294,8 +294,8 @@ export class Game {
   }
   removeEnemy(e: Enemy) { e.dispose(); this.enemies.delete(e.id); if (this.bossActive === e) this.bossActive = null; }
   // element puzzles ------------------------------------------------------------
-  elementAt(pos: THREE.Vector3, el: DmgEl, r = 1.5) {
-    if (el !== "phys") worldElement(this, pos, el, r);
+  elementAt(pos: THREE.Vector3, el: DmgEl, r = 1.5, h?: Hit) {
+    if (el !== "phys") worldElement(this, pos, el, r, h);
     if (el === "phys" || this.role === "guest") return;
     if (el === "fire" || el === "volt") for (let i = this.seeds.length - 1; i >= 0; i--) { const s = this.seeds[i]; if (dist2(s.pos.x, s.pos.z, pos.x, pos.z) < (r + 2) ** 2) { this.seeds.splice(i, 1); this.burstSeed(s, el); } }
     for (const p of POIS) {
@@ -629,7 +629,7 @@ export class Game {
           if (!pr.pierce) { done = true; break; }
         }
       }
-      if (done) { if (pr.aoe && pr.life > 0) this.fxAt("react-bloom", pr.pos, pr.hit.el, 0.6); this.elementAt(pr.pos, pr.hit.el); pr.fx?.kill(); this.projs.splice(i, 1); }
+      if (done) { if (pr.aoe && pr.life > 0) this.fxAt("react-bloom", pr.pos, pr.hit.el, 0.6); this.elementAt(pr.pos, pr.hit.el, 1.5, pr.hit); pr.fx?.kill(); this.projs.splice(i, 1); }
     }
     for (let i = this.eprojs.length - 1; i >= 0; i--) {
       const q = this.eprojs[i]; q.life -= dt; q.pos.addScaledVector(q.vel, dt); if (q.fx) q.fx.mesh.position.copy(q.pos);
