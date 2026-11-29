@@ -12,7 +12,9 @@ export interface Hit {
   strong?: boolean; icd: string; icdT: number; kb?: number; crit?: boolean; blunt?: boolean; tag?: string; flat?: number; defIgnore?: number;
 }
 // 中断の強さ：雑魚1、岩兵2、ボス3。キャラの中断耐性を上回るとよろける
-export const impactOf = (e: Enemy) => (e.boss ? 3 : e.body === "golem" ? 2 : 1);
+// 雑魚は1（ふつうはよろけない）、精鋭（岩兵）は2、ボスは4。たたきつけ攻撃はさらに強い
+export const impactOf = (e: Enemy) => (e.boss ? 4 : e.body === "golem" ? 2 : 1);
+const smashImpact = (e: Enemy) => impactOf(e) + (e.boss ? 2 : e.body === "golem" ? 1 : 0);
 export const reactBase = (lvl: number) => 17 + lvl * 8.6 + Math.pow(lvl / 10, 2) * 13;
 const AURA_ELS: El[] = ["fire", "water", "volt", "frost", "grass"];
 const SWIRLABLE: El[] = ["fire", "water", "volt", "frost"];
@@ -134,7 +136,7 @@ function enemyStrike(g: Game, e: Enemy, t: THREE.Vector3) {
   let kind = d.atkKind;
   if (e.boss) kind = (["smash", "shoot", "cast"] as const)[e.moves % 3];
   if (kind === "lunge") { const dir = t.clone().sub(e.pos).setY(0).normalize(); e.pos.addScaledVector(dir, Math.min(2.2, e.pos.distanceTo(t) - 0.6)); g.enemyAttack(e, e.pos, 1.6 * Math.max(1, s * 0.8), 1.0, el, impactOf(e)); }
-  else if (kind === "smash") { const fx = Math.sin(e.face), fz = Math.cos(e.face), c = e.pos.clone().add(new THREE.Vector3(fx * 1.2 * s, 0, fz * 1.2 * s)); g.fxAt("hit-spark", c, el === "phys" ? "phys" : el, 1.2 * Math.max(1, s * 0.6)); if (e.boss) { g.fxAt("sigil-burst", c, el, 1.6); g.shake(0.3); } g.enemyAttack(e, c, (e.boss ? 4.5 : 2.2), e.boss ? 1.4 : 1.2, el, impactOf(e) + 1); }
+  else if (kind === "smash") { const fx = Math.sin(e.face), fz = Math.cos(e.face), c = e.pos.clone().add(new THREE.Vector3(fx * 1.2 * s, 0, fz * 1.2 * s)); g.fxAt("hit-spark", c, el === "phys" ? "phys" : el, 1.2 * Math.max(1, s * 0.6)); if (e.boss) { g.fxAt("sigil-burst", c, el, 1.6); g.shake(0.3); } g.enemyAttack(e, c, (e.boss ? 4.5 : 2.2), e.boss ? 1.4 : 1.2, el, smashImpact(e)); }
   else if (kind === "shoot") { const n = e.boss ? 5 : 1; for (let i = 0; i < n; i++) { const a = Math.atan2(t.x - e.pos.x, t.z - e.pos.z) + (i - (n - 1) / 2) * 0.25; g.enemyProjectile(e, new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), el); } }
   else if (kind === "cast") { const c = t.clone(); g.later(0.5, () => { g.fxAt("sigil-burst", c, el, e.boss ? 1.4 : 0.9); g.enemyAttack(e, c, e.boss ? 4 : 2.6, e.boss ? 1.6 : 1.3, el, impactOf(e)); }); }
 }

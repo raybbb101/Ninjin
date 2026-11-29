@@ -72,6 +72,7 @@ export function aimedShot(g: Game, m: Member, chargeT: number) {
   const ao = (sc: number) => ({ r: 0.7, scale: sc, fx: "arrow", fxEl: full ? m.def.el : "phys", life: 1.4, directional: true });
   g.shootDir(m, from, A.dir, 36, hit, ao(full ? 1.3 : 0.9), weak, null);
   if (full) g.fxAt("hit-spark", from, m.def.el, 0.7);
+  KIT_HOOKS.aimed?.(g, m, full, A);
   if (m.id === "hinata" && m.cOn(1)) g.later(0.12, () => g.shootDir(m, from.clone(), A.dir.clone(), 36, { ...hit, mv: mv * 0.2 }, ao(0.8), undefined, null));
   if (m.id === "hinata" && m.cOn(2) && full) { const d = K.decoys.find((x) => x.owner === m); if (d) { const dir = d.pos.clone().sub(p.pos).setY(0).normalize(); if (dir.dot(fwd(g)) > 0.92) g.later(0.1, () => explodeDecoy(g, d, 2.0)); } }
 }

@@ -9,6 +9,7 @@ import { applyHit, updateEnemy, reactBase, type Hit } from "./combat";
 import * as KIT from "./kits";
 import * as KIT2 from "./kits2";
 import * as KIT3 from "./kits3";
+import * as KIT4 from "./kits4";
 import { worldElement, updateWorldFx } from "./worldfx";
 import { S, persist, markDirty, addItem, has, MODE } from "./state";
 import { initWorld, POIS, byId, START, type Poi } from "../world/worldgen";
@@ -110,7 +111,7 @@ export class Game {
     if (this.role === "guest") { this.net?.send({ t: "hit", id: e.id, h }); e.hurtFlash = 0.15; }
     else applyHit(this, e, h);
     if (h.pid === this.pid && h.src === this.cur.id) KIT2.onHit(this, e, h);
-    if (h.pid === this.pid) KIT3.onHit3(this, e, h);
+    if (h.pid === this.pid) { KIT3.onHit3(this, e, h); KIT4.onHit4(this, e, h); }
   }
   rollCrit(e: Enemy, h: Hit) { if ((h as any).fc) return true; const frost = e.aura?.el === "frost" || e.frozen > 0; return Math.random() < h.cr + (frost ? (h as any).frostCr || 0 : 0) + KIT2.critAdd(this, e, h); }
   hitCircle(c: THREE.Vector3, r: number, h: Hit) { let n = 0; for (const e of this.enemiesNear(c, r)) { this.sendHit(e, { ...h, crit: this.rollCrit(e, h) }); n++; } this.elementAt(c, h.el, r, h); return n; }
@@ -142,7 +143,7 @@ export class Game {
   addField(f: Field) { this.fields.push(f); }
   pullEnemies(c: THREE.Vector3, r: number, k: number) { if (this.role === "guest") { this.net?.send({ t: "pull", c: [c.x, c.y, c.z], r, k }); return; } for (const e of this.enemiesNear(c, r)) { if (e.boss || e.def.dummy) continue; const d = c.clone().sub(e.pos); d.y = 0; const l = d.length(); if (l > 0.8) e.pos.addScaledVector(d, Math.min(k, l - 0.8) / l); } }
   gainEnergy(n: number, m: Member | null, particle = false) {
-    for (const x of this.members) { if (x.dead) continue; const same = m && x.def.el === m.def.el ? 1.3 : 1, on = x === this.cur ? 1 : 0.6; x.energy = Math.min(x.maxEnergy, x.energy + n * same * on * (x.st.er + KIT2.erBonus(x))); }
+    for (const x of this.members) { if (x.dead) continue; const same = m && x.def.el === m.def.el ? 1.3 : 1, on = x === this.cur ? 1 : 0.6; x.energy = Math.min(x.maxEnergy, x.energy + n * same * on * (x.st.er + KIT2.erBonus(x) + KIT4.erBonus4(x))); }
     if (particle && m) this.fxAt("mote", this.player.pos.clone().setY(this.player.pos.y + 1.6), m.def.el, 1.2, false, { life: 0.5, loop: true });
   }
   healParty(v: number, pid: number, src?: Member) { if (pid !== this.pid) { this.net?.send({ t: "heal", v, to: pid }); return; } const hb = src ? 1 + src.st.heal : 1; for (const m of this.members) if (!m.dead) m.hp = Math.min(m.st.hp, m.hp + m.st.hp * v * hb); this.num(this.player.pos, "+" + Math.round(this.cur.st.hp * v * hb), "#8aff8a", false); }
@@ -212,7 +213,7 @@ export class Game {
     for (let i = this.seeds.length - 1; i >= 0; i--) { const s = this.seeds[i]; s.t -= dt; s.mesh.scale.setScalar(1 + Math.sin(this.now * 8) * 0.1); if (s.t <= 0) { this.seeds.splice(i, 1); this.burstSeed(s, "grass"); } }
   }
   gainParticle(el: ElT) {
-    for (const x of this.members) { if (x.dead) continue; const base = x.def.el === el ? 3 : 1; const on = x === this.cur ? 1 : 0.6; x.energy = Math.min(x.maxEnergy, x.energy + base * on * (x.st.er + KIT2.erBonus(x))); }
+    for (const x of this.members) { if (x.dead) continue; const base = x.def.el === el ? 3 : 1; const on = x === this.cur ? 1 : 0.6; x.energy = Math.min(x.maxEnergy, x.energy + base * on * (x.st.er + KIT2.erBonus(x) + KIT4.erBonus4(x))); }
     KIT2.onParticle(this); KIT3.onParticle3(this);
   }
   enemyProjectile(e: Enemy, dir: THREE.Vector3, el: DmgEl) {
@@ -231,13 +232,13 @@ export class Game {
     const def = m.st.def * (m.st2.defBuffT > this.now ? 1.25 : 1);
     let dmg = raw * (1 - def / (def + 5 * lvl + 500));
     if (m.id === "mc" && m.cOn(4) && KIT.K.ch) dmg *= 0.9;
-    dmg = KIT2.dmgTaken(this, m, dmg, el); dmg = KIT3.dmgTaken3(this, dmg);
+    dmg = KIT2.dmgTaken(this, m, dmg, el); dmg = KIT3.dmgTaken3(this, dmg); dmg = KIT4.dmgTaken4(this, m, dmg, el);
     if (this.shield > 0) { const k = this.shieldEl && this.shieldEl === el ? 2.5 : 1; const a = Math.min(this.shield * k, dmg); this.shield -= a / k; dmg -= a; if (this.shield <= 0) { this.shieldT = 0; this.shieldEl = null; } }
     if (dmg <= 0) return;
     m.hp -= dmg; p.hurtT = 0.25; p.invuln = 0.35; this.num(p.pos, Math.round(dmg) + "", "#ff6a6a", false); this.shake(0.12);
     // 中断耐性：攻撃の強さが耐性を上回るとよろける
-    const poise = 1 + (this.shield > 0 ? 2 : 0) + (m.st2.poiseT > this.now ? 2 : 0) + KIT2.poiseBonus(this);
-    if (impact > poise && from && p.mode === "ground") { const d = p.pos.clone().sub(from).setY(0); if (d.lengthSq() < 0.01) d.set(0, 0, 1); d.normalize(); p.pos.addScaledVector(d, 1.2 + impact * 0.4); p.collide(); this.staggerT = 0.45; p.hurtT = 0.45; this.atkT = 0; this.aiming = false; if (KIT.K.ch) KIT.K.ch.t = 9; }
+    const poise = 1 + (this.shield > 0 ? 2 : 0) + (m.st2.poiseT > this.now ? 2 : 0) + KIT2.poiseBonus(this) + (KIT.KIT_HOOKS.poise4?.(this) || 0);
+    if (impact > poise && from && p.mode === "ground") { const d = p.pos.clone().sub(from).setY(0); if (d.lengthSq() < 0.01) d.set(0, 0, 1); d.normalize(); p.pos.addScaledVector(d, 0.6 + impact * 0.25); p.collide(); this.staggerT = 0.45; p.hurtT = 0.45; this.atkT = 0; this.aiming = false; if (KIT.K.ch) KIT.K.ch.t = 9; }
     if (m.id === "ren" && m.cOn(4) && m.hp < m.st.hp * 0.2 && m.hp > 0 && (m.st2.c4cd || 0) < this.now) { m.st2.c4cd = this.now + 60; this.addShieldAbs(m.st.hp * 0.3, 20); this.shieldEl = "frost"; this.label(p.pos, "とっておきの策", "#9ae8ff"); }
     if (m.hp <= 0) this.memberDown();
   }
@@ -550,7 +551,8 @@ export class Game {
     KIT.swapIn(this, this.cur);
   }
   tryE(mode: "tap" | "hold") {
-    const m = this.cur; if (m.charges <= 0 || this.player.mode === "climb" || this.player.mode === "swim" || this.player.mode === "dash" || this.staggerT > 0) return;
+    const m = this.cur; if (KIT.KIT_HOOKS.freeE?.(this, m, mode)) return;
+    if (m.charges <= 0 || this.player.mode === "climb" || this.player.mode === "swim" || this.player.mode === "dash" || this.staggerT > 0) return;
     m.charges--; if (m.cdE <= 0) m.cdE = m.eCd(mode === "hold"); this.atkT = mode === "hold" ? 0.15 : 0.35; this.atkFrameT = 0.35; this.aiming = false;
     KIT.skill(this, m, mode); bus.emit("sfx", "skill");
   }
@@ -578,7 +580,7 @@ export class Game {
     this.dodgeT -= dt; if (I.sprintHold) { this.holdSprintT += dt; if (this.holdSprintT > 0.22) this.sprintLatch = true; }
     const moving = Math.hypot(mx, mz) > 0.1; if (!moving || p.stamina <= 0 || this.atkT > 0) this.sprintLatch = false;
     if (this.staggerT > 0) { this.staggerT -= dt; mx = mz = 0; }
-    if (KIT2.S2.guard || KIT3.isLocked(this)) { mx = mz = 0; }
+    if (KIT2.S2.guard || KIT3.isLocked(this) || KIT4.isLocked4()) { mx = mz = 0; }
     if (KIT.K.throwHold) { this.holdDir = Math.hypot(mx, mz) > 0.2 ? Math.atan2(mx, mz) : this.holdDir; mx = mz = 0; }
     const aimSlow = this.aiming ? 0.45 : 1; p.spdMul *= aimSlow;
     p.update(dt, mx * aimSlow, mz * aimSlow, (this.sprintLatch || I.sprintHold) && !locked && !this.aiming, locked || this.staggerT > 0);
@@ -602,7 +604,7 @@ export class Game {
         if (p.mode === "air" || p.mode === "glide") { if (p.pos.y - p.groundAt(p.pos.x, p.pos.z) > 1.2) p.mode = "plunge"; }
         else if (p.mode === "ground") { if (this.atkT > 0.08) this.atkQueued = true; else this.doAttack(false); }
       }
-      if (I.atkHold) { I.atkHold = false; if (p.mode === "ground" && this.atkT <= 0.1 && this.staggerT <= 0) { if (m.def.weapon === "bow") { this.aiming = true; this.aimT = 0; } else if (KIT2.noCA(this, m)) { this.doAttack(false); } else if (p.spendStam(({ catalyst: 50, claymore: 0, polearm: 25 } as Record<string, number>)[m.def.weapon] ?? 20)) { this.combo = 0; this.atkT = 0.55; this.atkFrameT = 0.55; KIT.chargedAttack(this, m); } } }
+      if (I.atkHold) { I.atkHold = false; if (p.mode === "ground" && this.atkT <= 0.1 && this.staggerT <= 0) { if (m.def.weapon === "bow") { this.aiming = true; this.aimT = 0; } else if (KIT2.noCA(this, m)) { this.doAttack(false); } else if (p.spendStam((KIT.KIT_HOOKS.caCost?.(this, m) ?? ({ catalyst: 50, claymore: 0, polearm: 25 } as Record<string, number>)[m.def.weapon] ?? 20))) { this.combo = 0; this.atkT = 0.55; this.atkFrameT = 0.55; KIT.chargedAttack(this, m); } } }
       if (I.atkRelease) { I.atkRelease = false; if (this.aiming) { this.aiming = false; this.atkT = 0.3; this.atkFrameT = 0.3; KIT.aimedShot(this, m, this.aimT); } }
       if (this.aiming) { this.aimT += dt; if (!I.atkHeld && this.aimT > 0.1) { this.aiming = false; KIT.aimedShot(this, m, this.aimT); } }
       if (I.eTap || I.eHold) { const h = I.eHold; I.eTap = I.eHold = false; this.tryE(h ? "hold" : "tap"); }
@@ -633,8 +635,8 @@ export class Game {
     }
     for (let i = this.eprojs.length - 1; i >= 0; i--) {
       const q = this.eprojs[i]; q.life -= dt; q.pos.addScaledVector(q.vel, dt); if (q.fx) q.fx.mesh.position.copy(q.pos);
-      let done = q.life <= 0;
-      if (dist2(q.pos.x, q.pos.z, p.pos.x, p.pos.z) < 0.7 && Math.abs(q.pos.y - p.pos.y - 0.9) < 1.3) { this.hurt(q.dmg, q.el, 20 + worldLevel() * 8); done = true; }
+      let done = q.life <= 0 || !!KIT.KIT_HOOKS.blockEProj?.(this, q);
+      if (!done && dist2(q.pos.x, q.pos.z, p.pos.x, p.pos.z) < 0.7 && Math.abs(q.pos.y - p.pos.y - 0.9) < 1.3) { this.hurt(q.dmg, q.el, 20 + worldLevel() * 8); done = true; }
       if (done) { q.fx?.kill(); this.eprojs.splice(i, 1); }
     }
     for (let i = this.fields.length - 1; i >= 0; i--) {
@@ -662,9 +664,9 @@ export class Game {
   }
   holdSprintT = 0; trainRespawn = false; holdDir = 0;
   selfAura: { el: ElT; t: number } | null = null; foodBuff: { v: number; until: number } | null = null;
-  extraAtk(m: Member) { return KIT2.atkBonus(this, m) + KIT3.atkBonus3(this, m); }
-  extraDmg(m: Member, el: string, cat: string) { return KIT2.dmgBonus(this, m, el, cat) + KIT3.dmgBonus3(this, m, el, cat); }
-  extraEm(m: Member) { return KIT3.emBonus(this, m); }
+  extraAtk(m: Member) { return KIT2.atkBonus(this, m) + KIT3.atkBonus3(this, m) + KIT4.atkBonus4(this, m); }
+  extraDmg(m: Member, el: string, cat: string) { return KIT2.dmgBonus(this, m, el, cat) + KIT3.dmgBonus3(this, m, el, cat) + KIT4.dmgBonus4(this, m, el, cat); }
+  extraEm(m: Member) { return KIT3.emBonus(this, m) + KIT4.emBonus4(this, m); }
   healTeamAbs(amt: number, quiet = false) { for (const x of this.members) if (!x.dead) x.hp = Math.min(x.st.hp, x.hp + amt); if (!quiet) this.num(this.player.pos, "+" + Math.round(amt), "#8aff8a", false); }
   healCurAbs(amt: number) { const x = this.cur; if (x.dead) return; x.hp = Math.min(x.st.hp, x.hp + amt); this.num(this.player.pos, "+" + Math.round(amt), "#8aff8a", false); }
   // 狙い撃ち：カメラの向きに狙う。近くの敵には少し吸いつく
