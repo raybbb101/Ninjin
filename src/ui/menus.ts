@@ -118,7 +118,7 @@ export class Menus {
         const numBox = h("div", { class: "nums", style: "display:none" }, h("small", {}, `いまの数値（Lv.${eff[i]}）`), ...rows.map((r) => { const v = rowVal(r, eff[i]); return h("div", { class: "row" }, h("span", {}, r.label), h("b", {}, this.fmtRow(r, v))); }),
           h("small", {}, "レベルごとの数値（横にスクロールできます）"),
           h("div", { class: "ntab" }, h("table", {}, h("tr", {}, h("th", {}, ""), ...LV.map((lv) => h("th", { class: lv === eff[i] ? "cur" : "" }, `Lv${lv}`))),
-            ...rows.filter((r) => !r.fixed).map((r) => h("tr", {}, h("th", {}, r.label), ...LV.map((lv) => h("td", { class: lv === eff[i] ? "cur" : "" }, this.fmtRow(r, rowVal(r, lv)).replace("HP上限の", ""))))))));
+            ...rows.filter((r) => !r.fixed).map((r) => h("tr", {}, h("th", {}, r.label), ...LV.map((lv) => h("td", { class: lv === eff[i] ? "cur" : "" }, this.fmtRow(r, rowVal(r, lv)).replace(/^(HP上限|防御力|攻撃力)の/, ""))))))));
         box.append(h("div", { class: "tal" }, h("div", { class: "tn" }, `${title}　Lv.${l}${plus > 0 ? `+${plus}` : ""}`), h("small", { class: "desc" }, ...desc.split("\n").flatMap((t2, j) => (j ? [h("br"), t2] : [t2]))),
           h("div", { class: "btns" }, h("button", { class: "sub", onclick: () => { numBox.style.display = numBox.style.display === "none" ? "block" : "none"; } }, "数値を見る")), numBox,
           c ? h("div", {}, cs.asc < req ? h("small", { class: "lack" }, `突破${req}段階目が必要`) : costEl(c), h("button", { disabled: cs.asc < req || !P.canPay(c), onclick: () => { P.upTalent(cs, i); re(); } }, "レベルアップ")) : h("small", {}, "最大レベル")));
@@ -135,7 +135,7 @@ export class Menus {
       const X = d.extra, TX = T as any;
       if (!X) box.append(h("div", { class: "tal locked" }, h("div", { class: "tn" }, "？？？"), h("small", {}, "このキャラクターの追加天賦は、まだ見つかっていません。")));
       else if (X.locked) box.append(h("div", { class: "tal locked" }, h("div", { class: "tn" }, `追加天賦「${X.name}」　🔒 未開放`), h("small", {}, ...X.desc.split("\n").flatMap((t2, j) => (j ? [h("br"), t2] : [t2])))));
-      else if (!TR) box.append(h("div", { class: "tal locked" }, h("div", { class: "tn" }, `追加天賦「${X.name}」　🔒 未開放（訓練場で試せます）`), h("small", {}, ...X.desc.split("\n").flatMap((t2, j) => (j ? [h("br"), t2] : [t2])))));
+      else if (!TR) box.append(h("div", { class: "tal" + (cs.lvl >= 90 ? " on" : " locked") }, h("div", { class: "tn" }, `追加天賦「${X.name}」　${cs.lvl >= 90 ? "解放済み" : "🔒 レベル90で目覚める（訓練場で試せます）"}`), h("small", {}, ...X.desc.split("\n").flatMap((t2, j) => (j ? [h("br"), t2] : [t2])))));
       else box.append(h("div", { class: "tal tog" + (TX.x ? " on" : "") }, h("div", { class: "tn" }, `追加天賦「${X.name}」`, h("button", { class: "sub sw", onclick: () => { TX.x = !TX.x; markDirty(); bus.emit("chars"); re(); } }, TX.x ? "ON" : "OFF")), h("small", {}, ...X.desc.split("\n").flatMap((t2, j) => (j ? [h("br"), t2] : [t2])))));
     } else if (this.tab === "cons") {
       const T = tog(id), free = MODE.training || consFree(id);
@@ -312,7 +312,8 @@ export class Menus {
   }
   fmtRow(r: NumRow, v: number | number[]) {
     const f = (x: number) => r.unit === "atk" ? `${(x * 100).toFixed(1)}%` : r.unit === "hp" ? `HP上限の${(x * 100).toFixed(1)}%` : r.unit === "s" ? `${x}秒` : r.unit === "pct" ? `${(x * 100).toFixed(1)}%` : r.unit === "flat" ? `${Math.round(x)}` : `${x}`;
-    if (r.unit === "hpflat" && Array.isArray(v)) return `HP上限の${(v[0] * 100).toFixed(2)}% + ${Math.round(v[1])}`;
+    if ((r.unit === "hpflat" || r.unit === "defflat" || r.unit === "atkflat") && Array.isArray(v)) return `${r.unit === "hpflat" ? "HP上限" : r.unit === "defflat" ? "防御力" : "攻撃力"}の${(v[0] * 100).toFixed(2)}% + ${Math.round(v[1])}`;
+    if (r.unit === "def" && !Array.isArray(v)) return `防御力の${(v * 100).toFixed(1)}%`;
     return Array.isArray(v) ? v.map(f).join(" / ") : f(v);
   }
   charInfo(id: string, back?: () => void) {

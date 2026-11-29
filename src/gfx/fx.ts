@@ -25,7 +25,7 @@ const FS = `uniform sampler2D map; uniform vec4 rect; uniform vec3 pal[8]; unifo
 void main(){ vec4 t = texture2D(map, vUv * rect.zw + rect.xy); if (t.a < 0.03) discard; vec3 col = t.rgb;
   if (usePal > 0.5) { float l = dot(t.rgb, vec3(0.299,0.587,0.114)); int i = int(clamp(floor(l * 7.99), 0.0, 7.0)); col = pal[i]; }
   gl_FragColor = vec4(col, t.a * opacity); }`;
-export interface FxOpts { el?: DmgEl | string | null; scale?: number; flip?: boolean; follow?: THREE.Object3D; loop?: boolean; life?: number; vel?: THREE.Vector3; yaw?: number; add?: boolean; speed?: number; ground?: boolean }
+export interface FxOpts { el?: DmgEl | string | null; scale?: number; flip?: boolean; follow?: THREE.Object3D; loop?: boolean; life?: number; vel?: THREE.Vector3; yaw?: number; add?: boolean; speed?: number; ground?: boolean; dir?: THREE.Vector3; dirFromVel?: boolean }
 export class Fx {
   mesh: THREE.Mesh; mat: THREE.ShaderMaterial; t = 0; alive = false; sheet!: (typeof SHEETS)[string]; o: FxOpts = {};
   constructor() {
@@ -34,15 +34,16 @@ export class Fx {
   }
   kill() { this.alive = false; this.mesh.visible = false; }
 }
+const _v = new THREE.Vector3();
 export class FxSystem {
-  pool: Fx[] = []; group = new THREE.Group();
+  pool: Fx[] = []; group = new THREE.Group(); cam: THREE.Camera | null = null;
   constructor(n = 60) { for (let i = 0; i < n; i++) { const f = new Fx(); this.pool.push(f); this.group.add(f.mesh); } }
   spawn(name: string, pos: THREE.Vector3, o: FxOpts = {}): Fx | null {
     const s = SHEETS[name]; if (!s?.tex) return null;
     let f = this.pool.find((p) => !p.alive);
     if (!f) { f = this.pool.reduce((a, b) => (a.t > b.t ? a : b)); }
     f.alive = true; f.t = 0; f.sheet = s; f.o = o; f.mesh.visible = true;
-    f.mesh.geometry = s.geo!; f.mesh.position.copy(pos); f.mesh.scale.set(o.flip ? -(o.scale || 1) : o.scale || 1, o.scale || 1, 1);
+    f.mesh.geometry = s.geo!; f.mesh.position.copy(pos); f.mesh.scale.set(o.flip && !o.dir && !o.dirFromVel ? -(o.scale || 1) : o.scale || 1, o.scale || 1, 1);
     const pal = palOf(o.el === undefined ? "phys" : o.el); f.mat.uniforms.map.value = s.tex; f.mat.uniforms.usePal.value = pal ? 1 : 0; if (pal) f.mat.uniforms.pal.value = pal;
     f.mat.uniforms.opacity.value = 1; f.mat.blending = o.add ? THREE.AdditiveBlending : THREE.NormalBlending;
     this.frame(f, 0); return f;
@@ -62,6 +63,10 @@ export class FxSystem {
       if (f.o.follow) f.mesh.position.copy(f.o.follow.position);
       if (f.o.vel) f.mesh.position.addScaledVector(f.o.vel, dt);
       f.mesh.rotation.y = f.o.yaw !== undefined ? f.o.yaw : camYaw;
+      // 向きのある絵（矢など）：画面上の進む向きに回す。カメラに向かってくるときは短く見せる
+      const D = f.o.dir || (f.o.vel && f.o.dirFromVel ? f.o.vel : null);
+      if (D && this.cam) { _v.copy(D).transformDirection(this.cam.matrixWorldInverse); const L = Math.hypot(_v.x, _v.y) || 1e-3, s = f.o.scale || 1; f.mesh.rotation.z = Math.atan2(_v.y, _v.x); f.mesh.scale.set(s * Math.max(0.35, Math.min(1, L * 1.15)), s, 1); }
+      else f.mesh.rotation.z = 0;
     }
   }
 }

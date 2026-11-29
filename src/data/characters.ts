@@ -5,9 +5,9 @@ export const WEAPON_TYPE_NAME: Record<WeaponType, string> = { sword: "片手剣"
 export type SkillKind = "wave" | "nova" | "dash" | "turret" | "field" | "shield" | "volley" | "infuse" | "buff" | "meteor" | "chain" | "vortex" | "leap" | "stance" | "aim";
 export type Role = "na" | "ca" | "plunge" | "skill" | "burst" | "summon" | "support" | "heal" | "shield" | "dps" | "sub";
 export const ROLE_NAME: Record<Role, string> = { na: "通常攻撃アタッカー", ca: "重撃アタッカー", plunge: "落下攻撃アタッカー", skill: "スキルアタッカー", burst: "奥義アタッカー", summon: "召喚・継続ダメージ", support: "サポート", heal: "回復サポート", shield: "シールドサポート", dps: "アタッカー", sub: "サブアタッカー" };
-export interface Look { hair: string; style: "short" | "long" | "ponytail" | "twin" | "spiky" | "bob" | "bun" | "braid"; skin: string; eye: string; c1: string; c2: string; c3: string; acc?: "hat" | "horns" | "ears" | "hood" | "band" | "crown" | "flower" | "mask" | "witch" | "goggles" | "wolf" | "tricorne" | "bandana"; tail?: string; drop?: boolean; apron?: string; gourd?: boolean; pan?: boolean; cape?: boolean; skirt?: boolean; tall?: number; streak?: string; scarf?: string; hideEye?: boolean }
+export interface Look { hair: string; style: "short" | "long" | "ponytail" | "twin" | "spiky" | "bob" | "bun" | "braid"; skin: string; eye: string; c1: string; c2: string; c3: string; acc?: "hat" | "horns" | "ears" | "hood" | "band" | "crown" | "flower" | "mask" | "witch" | "goggles" | "wolf" | "tricorne" | "bandana"; tail?: string; drop?: boolean; apron?: string; gourd?: boolean; pan?: boolean; glasses?: boolean; armor?: string; cape?: boolean; skirt?: boolean; tall?: number; streak?: string; scarf?: string; hideEye?: boolean }
 // 数値表：v は天賦Lv1の値。unit: atk=攻撃力%, hp=HP上限%, s=秒, n=そのまま, pct=%
-export interface NumRow { label: string; v: number | number[]; unit: "atk" | "hp" | "s" | "n" | "pct" | "stam" | "hpflat" | "flat"; fixed?: boolean; g?: number | number[] }
+export interface NumRow { label: string; v: number | number[]; unit: "atk" | "hp" | "s" | "n" | "pct" | "stam" | "hpflat" | "flat" | "def" | "defflat" | "atkflat"; fixed?: boolean; g?: number | number[] }
 export interface Talent { name: string; desc: string; rows: NumRow[] }
 export interface Passive { name: string; desc: string; code?: string; v?: number }
 export interface SkillDef { icon?: string; name: string; kind: SkillKind; mv: number; cd: number; desc: string; r?: number; n?: number; dur?: number; heal?: number; shield?: number; buff?: number }
@@ -24,6 +24,8 @@ const num = (label: string, v: number): NumRow => ({ label, v, unit: "n", fixed:
 const gOf = (v1: number, vL: number, L: number) => (vL / v1 - 1) / (L - 1);
 const pg = (label: string, v1: number, vL: number, L: number): NumRow => ({ label, v: v1, unit: "atk", g: gOf(v1, vL, L) });
 const hpf = (label: string, p1: number, f1: number, pL?: number, fL?: number, L = 8): NumRow => ({ label, v: [p1, f1], unit: "hpflat", g: pL ? [gOf(p1, pL, L), gOf(f1, fL!, L)] : [0.1, 0.125] });
+const xf = (label: string, unit: "defflat" | "atkflat" | "hpflat", p1: number, f1: number, pL: number, fL: number, L: number): NumRow => ({ label, v: [p1, f1], unit, g: [gOf(p1, pL, L), gOf(f1, fL, L)] });
+const dg = (label: string, v1: number, vL: number, L: number): NumRow => ({ label, v: v1, unit: "def", g: gOf(v1, vL, L) });
 const pct2 = (label: string, v1: number, vL: number, L: number): NumRow => ({ label, v: v1, unit: "pct", g: gOf(v1, vL, L) });
 
 export const MC_LOOK: Record<"m" | "f", Look> = {
@@ -121,6 +123,51 @@ export const CHARS: CharDef[] = [
     passives: [{ name: "受けて立つ", desc: "攻撃を受けたその瞬間に反撃すると、最大のダメージアップを得る。" }, { name: "勝負どころ", desc: "最大ダメージアップの反撃をしたあと10秒間、通常攻撃と重撃の速度+15%、ダメージ+15%。重撃が早く出せる。" }, { name: "海の女", desc: "チーム全員の水泳で消費するスタミナ-20%。同じ効果の天賦とは重ならない。", code: "swim", v: 0.2 }],
     extra: { name: "天輝伝導", locked: true, desc: "（まだ目覚めていない天賦です）\nスキルを長押ししている間、0.8秒ごとに自動で反撃の力を1つためる。反撃が当たると、ためた数に応じて、スキルのクールタイム短縮・元素エネルギー+8（15秒に1回）。「極光の場」の中では「天輝伝導」の状態になる。" },
     awaken: [{ name: "船長の盾", desc: "奥義を使うと、HP上限16%分のシールドを張る（15秒、閃元素にとても強い）。" }, { name: "雷の分かれ道", desc: "奥義の雷の連鎖が、さらに2体多く連鎖する。" }, { name: "荒波の記憶", desc: "スキルのレベル+3。" }, { name: "返り討ち", desc: "攻撃を受けたあと10秒間、通常攻撃に攻撃力20%分の閃元素ダメージが加わる。" }, { name: "雷盾の記憶", desc: "奥義のレベル+3。" }, { name: "嵐の支配者", desc: "奥義の間、周りの敵の閃元素耐性-15%。（まだ目覚めていない天賦がそろうと、さらに強くなる）" }] },
+  { id: "yuzuru", name: "ユヅル", title: "騎士団の見習い執事", rarity: 4, el: "rock", weapon: "claymore", hp: 1012, atk: 16, def: 67, asc: { k: "defP", v: 0.3 }, role: "shield", c3: "skill", c5: "burst",
+    look: { hair: "#2a2a3a", style: "short", skin: "#f4d4b8", eye: "#e8b040", c1: "#1e1e28", c2: "#f4f4f4", c3: "#e8b84a", armor: "#b8bcc8" },
+    bio: "騎士団で執事として働く少年。繊細で、ほめられるとすぐ顔が赤くなる。燕尾服の上に軽い鎧をつけていて、見た目からは想像できないほどの力持ち。",
+    na: { name: "執事の剣さばき", desc: "【通常攻撃】両手剣で最大4段の連続攻撃。\n【重撃】スタミナを消費し続けて剣を振り回す。最後に強い一撃。\n【落下攻撃】空中から落下して地面を打ち、着地時に範囲ダメージ。",
+      rows: [pct("1段ダメージ", 0.791), pct("2段ダメージ", 0.734), pct("3段ダメージ", 0.863), pct("4段ダメージ", 1.135), pct("重撃の連続ダメージ", 0.507), pct("重撃の最後のダメージ", 0.905), num("重撃スタミナ消費（毎秒）", 40), pct("落下期間のダメージ", 0.746), pct("低空落下攻撃", 1.49), pct("高空落下攻撃", 1.86)] },
+    skill: { icon: "rockguard", name: "守りの磐甲", kind: "shield", mv: 1.2, cd: 24, desc: "身を守る磐の鎧を呼び出し、周りの敵に磐元素ダメージを与え、シールドを張る。吸収量はユヅルの防御力で決まる。\nシールドがある間：\n・ユヅルの通常攻撃・重撃が当たると、一定の確率でチーム全員のHPを回復する（防御力で決まる）。\n・すべての元素ダメージと物理ダメージに対して150%の吸収効果を持つ。",
+      rows: [dg("スキルダメージ", 1.2, 1.5, 4), xf("シールド吸収量", "defflat", 1.6, 770, 2.0, 1020, 4), xf("回復量", "defflat", 0.213, 103, 0.266, 136, 4), pct2("回復の発動率", 0.5, 0.53, 4), sec("継続時間", 12), sec("クールタイム", 24)] },
+    burst: { icon: "rockbroom", name: "磐纏い・大掃除", kind: "infuse", mv: 0.672, cd: 15, cost: 60, desc: "磐の力を武器に集め、周りの敵に衝撃を与えて磐元素の範囲ダメージ。そのあと15秒間：\n・攻撃範囲が大きくアップ\n・攻撃が磐元素ダメージになる（ほかの元素の付与で変わらない）\n・防御力をもとに攻撃力がアップ",
+      rows: [pg("発動ダメージ", 0.672, 1.14, 9), pg("振り下ろしダメージ", 0.928, 1.58, 9), pct2("攻撃力アップ（防御力の）", 0.4, 0.68, 9), sec("継続時間", 15), sec("クールタイム", 15), num("元素エネルギー", 60)] },
+    passives: [{ name: "執事の心得", desc: "ユヅルが控えにいるとき、出場中のキャラクターのHPが30%以下になると自動で発動。ユヅルの防御力400%分のシールドを張る（20秒、すべての元素と物理に150%の吸収効果）。60秒に1回まで。" }, { name: "てきぱき仕事", desc: "通常攻撃・重撃が敵に4回当たるたびに、スキルのクールタイム-1秒。0.1秒に1回までカウント。" }, { name: "まかないの守り", desc: "防御系の料理を完璧に作ったとき、12%の確率で2倍できる。（料理はまだ準備中）" }],
+    awaken: [{ name: "あわてない", desc: "奥義とスキルが同時に発動しているとき、スキルの回復の発動率が100%になる。" }, { name: "力仕事", desc: "重撃のスタミナ消費-20%、重撃のダメージ+15%。" }, { name: "守りの記憶", desc: "スキルのレベル+3。" }, { name: "後片づけ", desc: "スキルの効果が終わるか、シールドが壊れたとき、周りの敵に攻撃力400%分の磐元素ダメージ。" }, { name: "大掃除の記憶", desc: "奥義のレベル+3。" }, { name: "完璧な執事", desc: "奥義を使うと、さらに防御力50%分の攻撃力がアップ。奥義の間、敵を1体倒すごとに継続時間+1秒（最大+10秒）。" }] },
+  { id: "yukina", name: "ユキナ", title: "退魔の家の跡取り", rarity: 4, el: "frost", weapon: "claymore", hp: 921, atk: 19, def: 54, asc: { k: "atkP", v: 0.24 }, role: "sub", c3: "burst", c5: "skill",
+    look: { hair: "#1a1a26", style: "ponytail", skin: "#fbe0cc", eye: "#8ad8ff", c1: "#f4f6ff", c2: "#3a5aa8", c3: "#9ae8ff", acc: "band", skirt: true },
+    bio: "代々あやかしを退治してきた家に生まれた少女。すぐれた才能を持つ、まっすぐで勇敢な性格。辛いものはまったくダメで、アイスが大好き。",
+    na: { name: "退魔流剣術", desc: "【通常攻撃】両手剣で最大4段の連続攻撃。\n【重撃】スタミナを消費し続けて剣を振り回す。最後に強い一撃。\n【落下攻撃】空中から落下して地面を打ち、着地時に範囲ダメージ。",
+      rows: [pct("1段ダメージ", 0.70), pct("2段ダメージ", 0.631), pct("3段ダメージ", 0.803), pct("4段ダメージ", 1.012), pct("重撃の連続ダメージ", 0.563), pct("重撃の最後のダメージ", 1.02), num("重撃スタミナ消費（毎秒）", 40), pct("落下期間のダメージ", 0.746), pct("低空落下攻撃", 1.49), pct("高空落下攻撃", 1.86)] },
+    skill: { icon: "frostseal", name: "霜結界・雪華陣", kind: "field", mv: 1.72, cd: 15, desc: "大剣で地面を叩き、前方の円の中に氷の爆発を起こして霜元素ダメージを与える。そのあと冷気が「雪華陣」になる。\n雪華陣の中にいる片手剣・両手剣・長柄武器のキャラクターは霜元素付与を得る（通常攻撃・重撃・落下攻撃が霜元素ダメージになる）。陣を出たり陣が消えたりしても、付与は3秒続く。",
+      rows: [pg("スキルダメージ", 1.72, 3.27, 11), sec("元素付与の継続時間", 3), sec("雪華陣の継続時間", 10), sec("クールタイム", 15)] },
+    burst: { icon: "spiritblades", name: "天降る霊剣", kind: "meteor", mv: 1.424, cd: 12, cost: 40, desc: "印を結び、前方の空中に大きな霊剣を3本呼ぶ。霊剣は1本ずつ地面に落ちて砕け、霜元素の範囲ダメージを与えて敵を吹き飛ばす。",
+      rows: [pg("霊剣ダメージ", 1.424, 2.56, 10), sec("クールタイム", 12), num("元素エネルギー", 40)] },
+    passives: [{ name: "冴えわたる剣", desc: "雪華陣の中にいる片手剣・両手剣・長柄武器のキャラクターの通常攻撃の速度+8%。" }, { name: "名残の霊剣", desc: "雪華陣が消えるとき、近くの敵を攻撃する霊剣を呼び、スキルダメージ100%分の霜元素範囲ダメージを与える。当たった敵の霜元素耐性-10%（8秒）。" }, { name: "おつかい上手", desc: "探索のおつかいにかかる時間-25%。（探索はまだ準備中）" }],
+    awaken: [{ name: "三つの氷刃", desc: "通常攻撃の最後の一撃で、前方に氷の刃を3つ放ち、通り道の敵に攻撃力50%分の霜元素ダメージを与える。" }, { name: "陣の加護", desc: "雪華陣の中で使ったスキルと奥義のクールタイム-15%。" }, { name: "霊剣の記憶", desc: "奥義のレベル+3。" }, { name: "冷気をまとう", desc: "霜元素がついた敵に攻撃が当たると、元素エネルギーが1回復する。2秒に1回まで。" }, { name: "結界の記憶", desc: "スキルのレベル+3。" }, { name: "四本目の霊剣", desc: "HPの割合がユキナより低い敵に奥義が当たると、ダメージ+15%。また、奥義でさらに霊剣を1本呼ぶ。" }] },
+  { id: "teo", name: "テオ", title: "錬金術師見習い", rarity: 4, el: "wind", weapon: "catalyst", hp: 775, atk: 14, def: 59, asc: { k: "wind", v: 0.24 }, role: "support", c3: "skill", c5: "burst",
+    look: { hair: "#a85a30", style: "spiky", skin: "#fbe0cc", eye: "#6ae8c0", c1: "#f4f0e8", c2: "#3a8a7a", c3: "#d8b060", glasses: true, cape: true },
+    bio: "生き物の錬金術を研究している見習い錬金術師。丸メガネの奥の目は、いつも好奇心でキラキラしている。勉強も研究も大好きだけど、ときどき実験に失敗して爆発させてしまう。",
+    na: { name: "風霊のすすめ", desc: "【通常攻撃】風の力で最大4段の攻撃を行い、嵐元素ダメージを与える。\n【重撃】スタミナを消費し、短く詠唱してから嵐元素の範囲ダメージを与える。\n【落下攻撃】風霊の力を集めながら落下し、着地時に嵐元素の範囲ダメージ。",
+      rows: [pct("1段ダメージ", 0.335), pct("2段ダメージ", 0.306), pct("3段ダメージ", 0.384), pct("4段ダメージ", 0.479), pct("重撃ダメージ", 1.2), num("重撃スタミナ消費", 50), pct("落下期間のダメージ", 0.568), pct("低空落下攻撃", 1.14), pct("高空落下攻撃", 1.42)] },
+    skill: { icon: "windspirit", name: "試作風霊・ポッコ", kind: "vortex", mv: 2.11, cd: 15, desc: "小さな風霊「ポッコ」を呼ぶ。ポッコは周りの敵と物を自分のところに吸い寄せてから、はじけて敵を吹き飛ばし、嵐元素ダメージを与える。",
+      rows: [pg("スキルダメージ", 2.11, 3.17, 7), sec("クールタイム", 15)] },
+    burst: { icon: "flask", name: "失敗作フラスコ", kind: "wave", mv: 1.48, cd: 20, cost: 80, desc: "不安定なフラスコを投げて、大きな風霊を生み出す。風霊がいる間、近くの敵と物を吸い寄せて吹き飛ばし、嵐元素ダメージを与え続ける。\n【元素変化】風霊が潮・焔・霜・閃に触れると、その元素を取りこみ、追加でその元素のダメージを与える（1回だけ）。",
+      rows: [pg("継続ダメージ", 1.48, 2.22, 7), pg("付加元素ダメージ", 0.44, 0.66, 7), sec("継続時間", 6), sec("クールタイム", 20), num("元素エネルギー", 80)] },
+    passives: [{ name: "触媒の共有", desc: "渦巻（または星渦巻）反応を起こすと、その元素のチームメンバー（テオ以外）の元素熟知+50（8秒）。※星渦巻はまだ登場していません" }, { name: "研究ノート", desc: "スキルか奥義が敵に当たると、テオの元素熟知の20%分、チーム全員（テオ以外）の元素熟知がアップ（8秒）。" }, { name: "調合のコツ", desc: "キャラと武器の育成素材を合成するとき、10%の確率で2倍できる。（合成はまだ準備中）" }],
+    extra: { name: "星紋の目覚め", desc: "（本来はレベル90で目覚める天賦。訓練場では試しにON/OFFできます）\nテオは「星紋」キャラクターになる。チームに星紋キャラクターが2人以上いると「星紋の共鳴」が起こる：\n・ポッコを呼んだあと15秒間、近くの星紋キャラクターの通常攻撃・重撃・落下攻撃・スキル・奥義のダメージ+5.71%\n・大きな風霊を呼んだあと20秒間、近くの星紋キャラクターの同じダメージ+7.14%" },
+    awaken: [{ name: "予備のポッコ", desc: "スキルの使用回数+1。" }, { name: "長持ちフラスコ", desc: "奥義の継続時間+2秒。" }, { name: "風霊の記憶", desc: "スキルのレベル+3。" }, { name: "ひらめき", desc: "通常攻撃・重撃が敵に7回当たるたびに、スキルのクールタイムがランダムで1〜7秒短くなる。0.1秒に1回までカウント。" }, { name: "フラスコの記憶", desc: "奥義のレベル+3。" }, { name: "大発見", desc: "奥義が元素変化すると、奥義の間、チーム全員のその元素のダメージ+20%。" }] },
+  { id: "seiran", name: "セイラン", title: "騎士団の団長代理", rarity: 5, el: "wind", weapon: "sword", hp: 1144, atk: 19, def: 60, asc: { k: "heal", v: 0.222 }, role: "heal", c3: "burst", c5: "skill",
+    look: { hair: "#24352c", style: "short", skin: "#f4d4b8", eye: "#7ac8a0", c1: "#f4f4ee", c2: "#2e6a50", c3: "#d8c070", cape: true, armor: "#c8ccd8" },
+    bio: "騎士団の団長代理をつとめる、正直でまじめな騎士。剣の腕も確かだが、本当に得意なのは書類仕事。働きすぎるくせがあって、毎日コーヒーが手放せない。町の人が困っていると、いつでも手伝いに駆けつける。",
+    na: { name: "騎士団剣術・正調", desc: "【通常攻撃】片手剣で最大5段の連続攻撃。\n【重撃】スタミナを消費し、風の力をこめた切り上げ攻撃。切り上げられた敵はゆっくり落ちてくる（強い敵やボスは浮かない）。\n【落下攻撃】空中から落下して地面を打ち、着地時に範囲ダメージ。",
+      rows: [pct("1段ダメージ", 0.483), pct("2段ダメージ", 0.455), pct("3段ダメージ", 0.602), pct("4段ダメージ", 0.658), pct("5段ダメージ", 0.791), pct("重撃ダメージ", 1.62), num("重撃スタミナ消費", 20), pct("落下期間のダメージ", 0.639), pct("低空落下攻撃", 1.28), pct("高空落下攻撃", 1.6)] },
+    skill: { icon: "gale", name: "疾風の裁き", kind: "vortex", mv: 2.92, cd: 6, desc: "形のない風を剣に集め、小さな嵐を放つ。敵を狙った方向へ吹き飛ばし、大きな嵐元素ダメージを与える。\n【長押し】スタミナを消費して、周りの敵と物を目の前に吸い寄せる。向きを変えられる（長押し中は移動できない）。離すと嵐を放つ。",
+      rows: [pg("スキルダメージ", 2.92, 5.26, 10), num("長押しのスタミナ消費（毎秒）", 20), sec("最大継続時間", 5), sec("クールタイム", 6)] },
+    burst: { icon: "windgarden", name: "風花の庭", kind: "field", mv: 4.25, cd: 20, cost: 80, desc: "風の加護を呼び、花びらが舞う「風花の庭」を作る。周りの敵に嵐元素ダメージを与えて吹き飛ばし、攻撃力をもとにチーム全員のHPを大きく回復する。\n【風花の庭】・中にいるキャラクターのHPを回復し続ける。・中にいるキャラクターは嵐元素の影響を受け続ける。・庭を出入りする敵に嵐元素ダメージを与える。",
+      rows: [pg("発動ダメージ", 4.25, 8.07, 11), pg("庭の出入りダメージ", 0.784, 1.49, 11), xf("発動時の回復量", "atkflat", 2.51, 1540, 4.77, 3659, 11), xf("継続回復量（毎秒）", "atkflat", 0.251, 154, 0.4773, 366, 11), sec("継続時間", 10), sec("クールタイム", 20), num("元素エネルギー", 80)] },
+    passives: [{ name: "癒やしの風", desc: "通常攻撃が当たると、50%の確率で周りのチーム全員のHPを回復する（攻撃力の15%分）。" }, { name: "団長代理の責務", desc: "奥義を使ったあと、元素エネルギーが20%回復する。" }, { name: "おふくろの味", desc: "回復系の料理を完璧に作ったとき、12%の確率で2倍できる。（料理はまだ準備中）" }],
+    awaken: [{ name: "向かい風", desc: "スキルを1秒以上長押しすると、吸い寄せる速さがアップし、ダメージ+40%。" }, { name: "追い風の号令", desc: "元素粒子・元素オーブを拾うと、チーム全員の移動速度+15%、攻撃速度+15%（15秒）。" }, { name: "風花の記憶", desc: "奥義のレベル+3。" }, { name: "庭の守り", desc: "風花の庭の中にいる敵の嵐元素耐性-40%。" }, { name: "疾風の記憶", desc: "スキルのレベル+3。" }, { name: "騎士の誓い", desc: "風花の庭の中にいるキャラクターの受けるダメージ-35%。庭を出たあとも、攻撃を3回受けるか10秒たつまで続く。" }] },
 ];
 export const charById = (id: string) => CHARS.find((c) => c.id === id)!;
 export function applyMcGender(g: "m" | "f") { const c = charById("mc"); c.name = MC_NAME[g]; c.look = MC_LOOK[g]; }

@@ -9,7 +9,7 @@ export function clear(el: HTMLElement) { while (el.firstChild) el.removeChild(el
 export function stars(n: number) { return "★".repeat(n); }
 export const RCOL: Record<number, string> = { 1: "#8a8a9a", 2: "#5aa86a", 3: "#4a8ad8", 4: "#9a5ad8", 5: "#e8a83a" };
 // キャラクターの立ち絵（ある場合）
-const ART: Record<string, string> = { hinata: "hinata", ren: "ren", shion: "shion" };
+const ART: Record<string, string> = { hinata: "hinata", ren: "ren", shion: "shion", mio: "mio", ruga: "ruga", youta: "youta", kyouka: "kyouka" };
 export function artUrl(id: string, gender?: string): string | null {
   if (id === "mc") return `./art/mc_${gender || (window as any).NINJIN_MCG || "m"}.webp`;
   return ART[id] ? `./art/${ART[id]}.webp` : null;

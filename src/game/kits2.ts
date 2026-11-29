@@ -5,7 +5,7 @@ import type { Member } from "./member";
 import type { Enemy } from "./enemy";
 import { makeHit, nearestEnemy, faceToward, setAura, type Hit } from "./combat";
 import { rowVal } from "./kitdeps";
-import { K, KIT_HOOKS, CAT_FX, tv, particles, groundRing, NOTE_O } from "./kits";
+import { K, KIT_HOOKS, CAT_FX, tv, particles, groundRing, NOTE_O, inf, rng } from "./kits";
 import { extraOn } from "./state";
 import { bus } from "../core/events";
 
@@ -38,18 +38,18 @@ export { S2 };
 function selfAura(g: Game, el: any, t: number) { g.selfAura = { el, t: Math.max(t, g.selfAura?.el === el ? g.selfAura.t : 0) }; }
 // ---------- 通常攻撃（両手剣・長柄武器） ----------
 export function meleeNA(g: Game, m: Member, step: number, mv: number) {
-  const p = g.player, w = m.def.weapon;
+  const p = g.player, w = m.def.weapon, ie = inf(g, m), rr = rng(g, m);
   faceToward(g, w === "polearm" ? 7 : 6);
   const f = fwd(g);
   let n = 0;
   if (w === "polearm") {
     const a = p.pos.clone().setY(p.pos.y + 0.8), b = a.clone().addScaledVector(f, 3.3);
-    g.fxAt("crescent", p.pos.clone().addScaledVector(f, 1.6).setY(p.pos.y + 0.5), "phys", 0.85, f.dot(right(g)) < 0);
-    n = g.hitCapsule(a, b, 0.9, makeHit(g, m, mv, "phys", "na", "na", 2.5, { kb: 0.25 }));
-    if (step === 4) n += g.hitArc(p.pos, p.face, 2.6, 1.3, makeHit(g, m, mv * 0.3, "phys", "na", "na4", 2.5, { kb: 0.4 }));
+    g.fxAt("crescent", p.pos.clone().addScaledVector(f, 1.6).setY(p.pos.y + 0.5), ie, 0.85, f.dot(right(g)) < 0);
+    n = g.hitCapsule(a, b.clone().sub(a).multiplyScalar(rr).add(a), 0.9 * rr, makeHit(g, m, mv, ie, "na", "na", 2.5, { kb: 0.25 }));
+    if (step === 4) n += g.hitArc(p.pos, p.face, 2.6, 1.3, makeHit(g, m, mv * 0.3, ie, "na", "na4", 2.5, { kb: 0.4 }));
   } else {
-    g.fxAt("crescent", p.pos.clone().addScaledVector(f, 1.3).setY(p.pos.y + 0.3), "phys", 1.35, step % 2 === 1);
-    n = g.hitArc(p.pos, p.face, 2.9, 1.25, makeHit(g, m, mv, "phys", "na", "na", 2.5, { kb: 0.45, blunt: true, strong: step === naN(m) - 1 } as any));
+    g.fxAt("crescent", p.pos.clone().addScaledVector(f, 1.3 * rr).setY(p.pos.y + 0.3), ie, 1.35 * rr, step % 2 === 1);
+    n = g.hitArc(p.pos, p.face, 2.9 * rr, 1.25, makeHit(g, m, mv, ie, "na", "na", 2.5, { kb: 0.45, blunt: true, strong: step === naN(m) - 1 } as any));
     if (n) g.shake(0.06);
   }
   afterNA(g, m, step, n, mv);
@@ -73,15 +73,15 @@ export function chargedStart(g: Game, m: Member): boolean {
   if (w === "polearm") {
     faceToward(g, 8); const f = fwd(g);
     p.dash(f.x, f.z, 4.5, 0.2);
-    g.later(0.12, () => { const a = p.pos.clone().setY(p.pos.y + 0.8); g.fxAt("crescent", a.clone().addScaledVector(f, 1.2), "phys", 1.1, f.dot(right(g)) < 0); g.hitCapsule(a.clone().addScaledVector(f, -1), a.clone().addScaledVector(f, 2.6), 1.1, makeHit(g, m, tv(m, "na", "重撃ダメージ"), "phys", "ca", "ca", 0.5, { kb: 0.8 })); });
+    g.later(0.12, () => { const a = p.pos.clone().setY(p.pos.y + 0.8); const ie = inf(g, m); g.fxAt("crescent", a.clone().addScaledVector(f, 1.2), ie, 1.1, f.dot(right(g)) < 0); g.hitCapsule(a.clone().addScaledVector(f, -1), a.clone().addScaledVector(f, 2.6), 1.1, makeHit(g, m, tv(m, "na", "重撃ダメージ"), ie, "ca", "ca", 0.5, { kb: 0.8 })); });
     return true;
   }
   return false;
 }
 function spinEnd(g: Game) {
   const s = S2.spin; if (!s) return; S2.spin = null; const m = s.m, p = g.player;
-  g.fxAt("crescent", p.pos.clone().addScaledVector(fwd(g), 1.3).setY(p.pos.y + 0.4), "phys", 1.7); g.shake(0.18);
-  g.hitCircle(p.pos, 3.3, makeHit(g, m, tv(m, "na", "重撃の最後のダメージ"), "phys", "ca", "caF", 0, { kb: 1.4, strong: true, blunt: true } as any));
+  const ie = inf(g, m), rr = rng(g, m); g.fxAt("crescent", p.pos.clone().addScaledVector(fwd(g), 1.3).setY(p.pos.y + 0.4), ie, 1.7 * rr); g.shake(0.18);
+  g.hitCircle(p.pos, 3.3 * rr, makeHit(g, m, tv(m, "na", "重撃の最後のダメージ"), ie, "ca", "caF", 0, { kb: 1.4, strong: true, blunt: true } as any));
   g.atkT = 0.45; g.atkFrameT = 0.45;
 }
 // ---------- スキル ----------
@@ -247,8 +247,8 @@ export function update2(g: Game, dt: number) {
   if (sp) {
     const m = sp.m; sp.t += dt; sp.tick -= dt; g.atkT = Math.max(g.atkT, 0.15); g.atkFrameT = Math.max(g.atkFrameT, 0.15);
     const fast = m.id === "kyouka" && (m.st2.momentT || 0) > g.now;
-    p.stamina -= 40 * dt * p.stamMul.sprint * (fast ? 0.8 : 1); p.stamRegenDelay = 1;
-    if (sp.tick <= 0) { sp.tick = fast ? 0.3 : 0.38; p.face += 2.2; g.fxAt("crescent", p.pos.clone().addScaledVector(fwd(g), 1.1).setY(p.pos.y + 0.3), "phys", 1.2, Math.random() < 0.5); g.hitCircle(p.pos, 2.9, makeHit(g, m, tv(m, "na", "重撃の連続ダメージ"), "phys", "ca", "spin", 0.5, { kb: 0.3 })); }
+    p.stamina -= 40 * dt * p.stamMul.sprint * (fast ? 0.8 : 1) * (KIT_HOOKS.caStam?.(m) ?? 1); p.stamRegenDelay = 1;
+    if (sp.tick <= 0) { const ie = inf(g, m), rr = rng(g, m); sp.tick = fast ? 0.3 : 0.38; p.face += 2.2; g.fxAt("crescent", p.pos.clone().addScaledVector(fwd(g), 1.1).setY(p.pos.y + 0.3), ie, 1.2 * rr, Math.random() < 0.5); g.hitCircle(p.pos, 2.9 * rr, makeHit(g, m, tv(m, "na", "重撃の連続ダメージ"), ie, "ca", "spin", 0.5, { kb: 0.3 })); }
     if (!g.input.atkHeld || p.stamina <= 0 || sp.t > 5 || g.cur !== m || p.mode !== "ground") spinEnd(g);
   }
   // 構え（キョウカ）
@@ -262,7 +262,7 @@ export function update2(g: Game, dt: number) {
     o.mesh.rotation.y = o.face;
     if (o.tick <= 0) {
       o.tick = 1.5; const f = V(Math.sin(o.face), 0, Math.cos(o.face)), rr = 3.6 * (m.pOn(0) ? 1.2 : 1);
-      g.fxAt("fire-breath", o.pos.clone().addScaledVector(f, 0.4).setY(o.pos.y + 0.4), "fire", rr / 3.4, f.dot(right(g)) < 0);
+      g.fxAt("fire-breath", o.pos.clone().addScaledVector(f, 0.4).setY(o.pos.y + 0.4), "fire", rr / 3.4, false, { dir: f.clone() });
       let n = 0; for (const e of g.enemiesNear(o.pos, rr)) { const d = e.pos.clone().sub(o.pos).setY(0), l = d.length() || 1; if (d.dot(f) / l < 0.5 && l > 1) continue; g.sendHit(e, makeHit(g, m, tv(m, "skill", "火吹きダメージ"), "fire", "skill", "Eo", 0, { tag: "summon" })); n++; if (m.cOn(1) && g.role !== "guest") e.resEl.fire = { v: 0.15, t: 6 }; }
       if (n) particles(g, o.pos, "fire", 1);
       g.elementAt(o.pos.clone().addScaledVector(f, 2), "fire", 1.5);
@@ -306,7 +306,9 @@ export function atkBonus(g: Game, m: Member) { return g.foodBuff && g.foodBuff.u
 export function stamMul(g: Game) { const mio = S2.ring?.m; return mio && mio.pOn(0) ? 0.88 : 1; }
 export function noCA(g: Game, m: Member) { return m.id === "ruga" && !!S2.wolf; }
 export function critAdd(g: Game, e: Enemy, h: Hit) { const m = g.members.find((x) => x.id === h.src); if (m && m.id === "ruga" && m.cOn(2) && e.hp < e.maxHp * 0.3) return 0.1; return 0; }
-export function eCdMul(m: Member, hold: boolean) { if (m.id === "ruga") return (hold ? 10 / 6 : 1) * (m.pOn(0) ? 0.82 : 1); if (m.id === "mio" && m.cOn(2)) return 0.85; return 1; }
+export function extraCharges(m: Member): number { return KIT_HOOKS.charges3?.(m) || 0; }
+export function eCdMul(m: Member, hold: boolean) { const k3 = KIT_HOOKS.cd3?.(m, hold) ?? 1; return k3 * eCdMul0(m, hold); }
+function eCdMul0(m: Member, hold: boolean) { if (m.id === "ruga") return (hold ? 10 / 6 : 1) * (m.pOn(0) ? 0.82 : 1); if (m.id === "mio" && m.cOn(2)) return 0.85; return 1; }
 // 受けるダメージ
 export function dmgTaken(g: Game, m: Member, dmg: number, el: string) {
   if (S2.guard) { S2.guard.hits++; S2.guard.lastHit = g.now; }

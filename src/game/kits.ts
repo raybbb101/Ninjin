@@ -26,7 +26,7 @@ export function normalAttack(g: Game, m: Member, step: number) {
   const p = g.player, w = m.def.weapon, mv = tvArr(m, `${step + 1}段ダメージ`)[0];
   if (w === "bow") {
     const tgt = faceToward(g, 18);
-    g.shoot(m, p.pos.clone().add(V(0, 1.1, 0)).addScaledVector(fwd(g), 0.8), tgt, 28, makeHit(g, m, mv, "phys", "na", "na", 2.5), { r: 0.6, scale: 0.8, fx: "arrow" });
+    g.shoot(m, p.pos.clone().add(V(0, 1.1, 0)).addScaledVector(fwd(g), 0.8), tgt, 28, makeHit(g, m, mv, "phys", "na", "na", 2.5), { r: 0.6, scale: 0.8, fx: "arrow", directional: true });
   } else if (w === "catalyst") {
     const tgt = faceToward(g, 14);
     const cf = CAT_FX[m.id] || { fx: "orb", s: 0.8 };
@@ -34,9 +34,10 @@ export function normalAttack(g: Game, m: Member, step: number) {
   } else if (w === "claymore" || w === "polearm") { KIT_HOOKS.meleeNA(g, m, step, mv); }
   else {
     faceToward(g, 6); const c = p.pos.clone().addScaledVector(fwd(g), 1.1);
-    g.fxAt("crescent", c.setY(c.y + 0.2), "phys", 1, step % 2 === 1);
-    const nh = g.hitArc(p.pos, p.face, 2.4, 1.2, makeHit(g, m, mv, "phys", "na", "na", 2.5, { kb: 0.25 })); KIT_HOOKS.afterNA?.(g, m, step, nh, mv);
-    if (m.id === "mc" && step === 4 && m.pOn(0)) g.shootDir(m, p.pos.clone().add(V(0, 1, 0)), fwd(g), 20, makeHit(g, m, 0.6, "wind", "na", "blade", 0.5, { tag: "mcBlade" }), { r: 1.5, pierce: true, scale: 1.4, life: 0.6, fx: "wind-blade" });
+    const ie = inf(g, m), rr = rng(g, m);
+    g.fxAt("crescent", c.setY(c.y + 0.2), ie, rr, step % 2 === 1);
+    const nh = g.hitArc(p.pos, p.face, 2.4 * rr, 1.2, makeHit(g, m, mv, ie, "na", "na", 2.5, { kb: 0.25 })); KIT_HOOKS.afterNA?.(g, m, step, nh, mv);
+    if (m.id === "mc" && step === 4 && m.pOn(0)) g.shootDir(m, p.pos.clone().add(V(0, 1, 0)), fwd(g), 20, makeHit(g, m, 0.6, "wind", "na", "blade", 0.5, { tag: "mcBlade" }), { r: 1.5, pierce: true, scale: 1.4, life: 0.6, fx: "wind-blade", directional: true });
   }
   if (Math.random() < 0.1) g.later(0.3, () => { const e = nearestEnemy(g, p.pos, 8); if (e) particles(g, e.pos, m.def.el, 1); });
 }
@@ -56,7 +57,8 @@ export function chargedAttack(g: Game, m: Member) {
     return;
   }
   faceToward(g, 6); const [a, b] = tvArr(m, "重撃ダメージ");
-  for (const [i, mv] of [[0, a], [1, b ?? a]] as [number, number][]) g.later(i * 0.15, () => { g.fxAt("crescent", p.pos.clone().addScaledVector(fwd(g), 1.2).setY(p.pos.y + 0.3), "phys", 1.2, i === 1); g.hitArc(p.pos, p.face, 2.6, 1.1, makeHit(g, m, mv, "phys", "ca", "ca" + i, 2.5, { kb: 0.5 })); });
+  if (KIT_HOOKS.caSword?.(g, m)) return;
+  for (const [i, mv] of [[0, a], [1, b ?? a]] as [number, number][]) g.later(i * 0.15, () => { const ie = inf(g, m); g.fxAt("crescent", p.pos.clone().addScaledVector(fwd(g), 1.2).setY(p.pos.y + 0.3), ie, 1.2, i === 1); g.hitArc(p.pos, p.face, 2.6, 1.1, makeHit(g, m, mv, ie, "ca", "ca" + i, 2.5, { kb: 0.5 })); });
 }
 // 狙い撃ち（弓）：chargeT 秒溜めて離した
 export const FULL_CHARGE = 1.5;
@@ -67,7 +69,7 @@ export function aimedShot(g: Game, m: Member, chargeT: number) {
   const from = p.pos.clone().add(V(0, 1.1, 0)).addScaledVector(fwd(g), 0.8);
   const weak = () => { if (full && m.id === "hinata" && m.pOn(1)) { m.st2.atkBuffT = g.now + 10; } };
   if (full) g.label(p.pos, "弱点命中！", "#ffd84a");
-  const ao = (sc: number) => ({ r: 0.7, scale: sc, fx: "arrow", fxEl: full ? m.def.el : "phys", life: 1.4 });
+  const ao = (sc: number) => ({ r: 0.7, scale: sc, fx: "arrow", fxEl: full ? m.def.el : "phys", life: 1.4, directional: true });
   g.shootDir(m, from, A.dir, 36, hit, ao(full ? 1.3 : 0.9), weak, null);
   if (full) g.fxAt("hit-spark", from, m.def.el, 0.7);
   if (m.id === "hinata" && m.cOn(1)) g.later(0.12, () => g.shootDir(m, from.clone(), A.dir.clone(), 36, { ...hit, mv: mv * 0.2 }, ao(0.8), undefined, null));
@@ -76,7 +78,7 @@ export function aimedShot(g: Game, m: Member, chargeT: number) {
 // 落下攻撃
 export function plungeAttack(g: Game, m: Member, fall: number) {
   const p = g.player, high = fall > 7, mv = tv(m, "na", high ? "高空落下攻撃" : "低空落下攻撃");
-  const el = m.def.weapon === "catalyst" ? m.def.el : "phys";
+  const el = m.def.weapon === "catalyst" ? m.def.el : inf(g, m);
   g.fxAt("sigil-burst", p.pos, el, high ? 0.9 : 0.7); g.shake(high ? 0.3 : 0.2);
   if (m.id === "hinata") for (let i = 0; i < 6; i++) g.later(i * 0.03, () => g.fxAt("hit-spark", p.pos.clone().add(V((Math.random() - 0.5) * 4, 0.3, (Math.random() - 0.5) * 4)), "fire", 0.6));
   g.hitCircle(p.pos, high ? 3.4 : 2.8, makeHit(g, m, mv, el, "plunge", "pl", 1, { kb: 1.2, blunt: true }));
@@ -87,6 +89,9 @@ export const NOTE_O = () => ({ life: 1.1 + Math.random() * 0.4, vel: V((Math.ran
 export const CAT_FX: Record<string, { fx: string; s: number; el?: string | null }> = { shion: { fx: "volt-orb", s: 1.1 } };
 // 新キャラ用のフック（kits2.ts で登録）
 export const KIT_HOOKS: Record<string, any> = {};
+// 元素付与（なければ物理）
+export const inf = (g: Game, m: Member): any => KIT_HOOKS.naEl?.(g, m) || "phys";
+export const rng = (g: Game, m: Member): number => KIT_HOOKS.naRange?.(g, m) || 1;
 // 地面の範囲表示
 export function groundRing(g: Game, c: THREE.Vector3, r: number, color: number, t: number) {
   const mesh = new THREE.Mesh(new THREE.RingGeometry(r - 0.25, r, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }));
@@ -126,7 +131,7 @@ export function skill(g: Game, m: Member, mode: "tap" | "hold" | "release") {
     faceToward(g, 7);
     const f = fwd(g), c = p.pos.clone().addScaledVector(f, 1.5);
     void c; const right = V(Math.cos(g.camYaw), 0, -Math.sin(g.camYaw)), sd = f.dot(right);
-    g.fxAt("ice-spray", p.pos.clone().addScaledVector(f, 0.6).setY(p.pos.y + 0.2), "frost", 1.05, sd < 0);
+    g.fxAt("ice-spray", p.pos.clone().addScaledVector(f, 0.6).setY(p.pos.y + 0.5), "frost", 1.05, false, { dir: f.clone() });
     if (Math.abs(sd) < 0.5) for (let k = 0; k < 5; k++) g.later(k * 0.03, () => g.fxAt("hit-spark", p.pos.clone().addScaledVector(f, 1.5 + k * 0.8).add(V((Math.random() - 0.5) * 2, 0.6, 0)), "frost", 0.7));
     freezeCone(g, p.pos, p.face, 6, Math.max(1, m.cdE) + 1.5);
     let hits = 0;

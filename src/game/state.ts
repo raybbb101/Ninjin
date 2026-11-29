@@ -86,7 +86,7 @@ export function passOn(id: string, i: number, cs?: CharState) { if (MODE.trainin
 // 覚醒：ふだんは重ねた数だけ。★5の主人公だけは自由にON/OFFできる
 export const consFree = (id: string) => id === "mc";
 export function consOn(id: string, i: number, cs?: CharState) { if (MODE.training || consFree(id)) return !!tog(id).c[i]; const c = cs || S.chars[id]; return !!c && c.cons > i; }
-export function extraOn(id: string) { return MODE.training && !charById(id).extra?.locked && !!(tog(id) as any).x; }
+export function extraOn(id: string) { const d = charById(id); if (!d.extra || d.extra.locked) return false; if (MODE.training) return !!(tog(id) as any).x; return (S.chars[id]?.lvl || 0) >= 90; }
 export const weaponOf = (c: CharState) => S.weapons.find((w) => w.uid === c.weapon)!;
 export const relicByUid = (u?: number) => (u ? S.relics.find((r) => r.uid === u) : undefined);
 export const ownerOfWeapon = (u: number) => Object.values(S.chars).find((c) => c.weapon === u);

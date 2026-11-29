@@ -8,6 +8,7 @@ import { Enemy } from "./enemy";
 import { applyHit, updateEnemy, reactBase, type Hit } from "./combat";
 import * as KIT from "./kits";
 import * as KIT2 from "./kits2";
+import * as KIT3 from "./kits3";
 import { worldElement, updateWorldFx } from "./worldfx";
 import { S, persist, markDirty, addItem, has, MODE } from "./state";
 import { initWorld, POIS, byId, START, type Poi } from "../world/worldgen";
@@ -109,6 +110,7 @@ export class Game {
     if (this.role === "guest") { this.net?.send({ t: "hit", id: e.id, h }); e.hurtFlash = 0.15; }
     else applyHit(this, e, h);
     if (h.pid === this.pid && h.src === this.cur.id) KIT2.onHit(this, e, h);
+    if (h.pid === this.pid) KIT3.onHit3(this, e, h);
   }
   rollCrit(e: Enemy, h: Hit) { if ((h as any).fc) return true; const frost = e.aura?.el === "frost" || e.frozen > 0; return Math.random() < h.cr + (frost ? (h as any).frostCr || 0 : 0) + KIT2.critAdd(this, e, h); }
   hitCircle(c: THREE.Vector3, r: number, h: Hit) { let n = 0; for (const e of this.enemiesNear(c, r)) { this.sendHit(e, { ...h, crit: this.rollCrit(e, h) }); n++; } this.elementAt(c, h.el, r); return n; }
@@ -133,7 +135,7 @@ export class Game {
     const vel = dir.clone().multiplyScalar(speed);
     const right = new THREE.Vector3(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw)), flip = vel.dot(right) < 0;
     const fn = o.fx || "orb", fe = o.fxEl !== undefined ? o.fxEl : h.el;
-    const f = this.fx.spawn(fn, from, { el: fe, scale: o.scale || 1, loop: true, life: o.life || 1.2, flip, vel });
+    const f = this.fx.spawn(fn, from, { el: fe, scale: o.scale || 1, loop: true, life: o.life || 1.2, flip, vel, dirFromVel: !!o.directional });
     if (this.net && !this.netEcho) this.net.send({ t: "proj", p: [from.x, from.y, from.z], v: [vel.x, vel.y, vel.z], e: fe, s: o.scale || 1, l: o.life || 1.2, n: fn });
     this.projs.push({ pos: from.clone(), vel, hit: h, life: o.life || 1.2, r: o.r || 0.6, pierce: !!o.pierce, hitIds: new Set(), fx: f, home, aoe: o.aoe, ...(onHit ? { onHit } : {}) } as any);
   }
@@ -211,7 +213,7 @@ export class Game {
   }
   gainParticle(el: ElT) {
     for (const x of this.members) { if (x.dead) continue; const base = x.def.el === el ? 3 : 1; const on = x === this.cur ? 1 : 0.6; x.energy = Math.min(x.maxEnergy, x.energy + base * on * (x.st.er + KIT2.erBonus(x))); }
-    KIT2.onParticle(this);
+    KIT2.onParticle(this); KIT3.onParticle3(this);
   }
   enemyProjectile(e: Enemy, dir: THREE.Vector3, el: DmgEl) {
     const from = e.pos.clone().add(new THREE.Vector3(0, e.body === "wisp" ? 1.3 * e.def.scale : 1, 0)), vel = dir.clone().multiplyScalar(e.boss ? 13 : 11);
@@ -229,7 +231,7 @@ export class Game {
     const def = m.st.def * (m.st2.defBuffT > this.now ? 1.25 : 1);
     let dmg = raw * (1 - def / (def + 5 * lvl + 500));
     if (m.id === "mc" && m.cOn(4) && KIT.K.ch) dmg *= 0.9;
-    dmg = KIT2.dmgTaken(this, m, dmg, el);
+    dmg = KIT2.dmgTaken(this, m, dmg, el); dmg = KIT3.dmgTaken3(this, dmg);
     if (this.shield > 0) { const k = this.shieldEl && this.shieldEl === el ? 2.5 : 1; const a = Math.min(this.shield * k, dmg); this.shield -= a / k; dmg -= a; if (this.shield <= 0) { this.shieldT = 0; this.shieldEl = null; } }
     if (dmg <= 0) return;
     m.hp -= dmg; p.hurtT = 0.25; p.invuln = 0.35; this.num(p.pos, Math.round(dmg) + "", "#ff6a6a", false); this.shake(0.12);
@@ -543,7 +545,7 @@ export class Game {
     if (i === this.active || i >= this.members.length || this.members[i].dead) return;
     if (!force && (this.switchCd > 0 || this.atkT > 0 || !["ground", "air", "glide", "swim"].includes(this.player.mode))) return;
     if (KIT.K.ch) KIT.K.ch.t = 9; if (KIT.K.throwHold) { KIT.K.throwHold.mark.removeFromParent(); KIT.K.throwHold = null; } this.aiming = false;
-    KIT2.swapOut(this, this.cur);
+    KIT2.swapOut(this, this.cur); KIT3.swapOut3(this, this.cur);
     this.active = i; this.switchCd = 1; this.player.setChar(this.cur.id); this.fxAt("hit-spark", this.player.pos.clone().setY(this.player.pos.y + 1), this.cur.def.el, 1.2); bus.emit("party");
     KIT.swapIn(this, this.cur);
   }
@@ -558,6 +560,7 @@ export class Game {
     KIT.burst(this, m);
   }
   update(dt: number) {
+    this.fx.cam = this.gfx.camera;
     if (this.hitStopT > 0) { this.hitStopT -= dt; dt *= 0.15; }
     this.now += dt; this.hour = (this.hour + dt / 60) % 24; if (this.role !== "guest") this.gfx.setDayTime(this.hour); else this.gfx.setDayTime(this.hour);
     S.stats.play += dt;
@@ -575,7 +578,7 @@ export class Game {
     this.dodgeT -= dt; if (I.sprintHold) { this.holdSprintT += dt; if (this.holdSprintT > 0.22) this.sprintLatch = true; }
     const moving = Math.hypot(mx, mz) > 0.1; if (!moving || p.stamina <= 0 || this.atkT > 0) this.sprintLatch = false;
     if (this.staggerT > 0) { this.staggerT -= dt; mx = mz = 0; }
-    if (KIT2.S2.guard) { mx = mz = 0; }
+    if (KIT2.S2.guard || KIT3.isLocked(this)) { mx = mz = 0; }
     if (KIT.K.throwHold) { this.holdDir = Math.hypot(mx, mz) > 0.2 ? Math.atan2(mx, mz) : this.holdDir; mx = mz = 0; }
     const aimSlow = this.aiming ? 0.45 : 1; p.spdMul *= aimSlow;
     p.update(dt, mx * aimSlow, mz * aimSlow, (this.sprintLatch || I.sprintHold) && !locked && !this.aiming, locked || this.staggerT > 0);
@@ -659,8 +662,9 @@ export class Game {
   }
   holdSprintT = 0; trainRespawn = false; holdDir = 0;
   selfAura: { el: ElT; t: number } | null = null; foodBuff: { v: number; until: number } | null = null;
-  extraAtk(m: Member) { return KIT2.atkBonus(this, m); }
-  extraDmg(m: Member, el: string, cat: string) { return KIT2.dmgBonus(this, m, el, cat); }
+  extraAtk(m: Member) { return KIT2.atkBonus(this, m) + KIT3.atkBonus3(this, m); }
+  extraDmg(m: Member, el: string, cat: string) { return KIT2.dmgBonus(this, m, el, cat) + KIT3.dmgBonus3(this, m, el, cat); }
+  extraEm(m: Member) { return KIT3.emBonus(this, m); }
   healTeamAbs(amt: number, quiet = false) { for (const x of this.members) if (!x.dead) x.hp = Math.min(x.st.hp, x.hp + amt); if (!quiet) this.num(this.player.pos, "+" + Math.round(amt), "#8aff8a", false); }
   healCurAbs(amt: number) { const x = this.cur; if (x.dead) return; x.hp = Math.min(x.st.hp, x.hp + amt); this.num(this.player.pos, "+" + Math.round(amt), "#8aff8a", false); }
   // 狙い撃ち：カメラの向きに狙う。近くの敵には少し吸いつく
@@ -675,7 +679,7 @@ export class Game {
   }
   doAttack(_charged: boolean) {
     const m = this.cur, n = KIT.naCount(m), step = this.combo % n, dur = KIT.NA_DUR[m.def.weapon] || KIT.NA_DUR.sword;
-    this.atkT = (dur[step] || 0.35) / (1 + KIT2.atkSpd(this, m)); this.atkFrameT = this.atkT; this.comboT = this.atkT + 0.6; this.combo++;
+    this.atkT = (dur[step] || 0.35) / (1 + KIT2.atkSpd(this, m) + KIT3.atkSpd3(this, m)); this.atkFrameT = this.atkT; this.comboT = this.atkT + 0.6; this.combo++;
     KIT.normalAttack(this, m, step);
   }
   render(dt: number) {

@@ -27,7 +27,7 @@ export function makeHit(g: Game, m: Member, mv: number, el: DmgEl, cat: Cat, icd
   if (m.id === "hinata" && cat === "burst" && m.pOn(0)) cr += 0.1;
   const crit = Math.random() < cr;
   const frostCr = st.dmg.frostCr + (m.id === "ren" && m.cOn(1) && (cat === "na" || cat === "ca") ? 0.15 : 0);
-  return { src: m.id, pid: g.pid, atk, mv, el, cat, cr, cd: st.cd, bonus, em: st.em, lvl: m.cs.lvl, rb: st.dmg.react || 0, icd: m.id + icd, icdT, crit, frostCr, ...extra } as Hit;
+  return { src: m.id, pid: g.pid, atk, mv, el, cat, cr, cd: st.cd, bonus, em: st.em + g.extraEm(m), lvl: m.cs.lvl, rb: st.dmg.react || 0, icd: m.id + icd, icdT, crit, frostCr, ...extra } as Hit;
 }
 const emT = (em: number) => (16 * em) / (em + 2000);
 const emA = (em: number) => (2.78 * em) / (em + 1400);
@@ -99,6 +99,8 @@ export function updateEnemy(g: Game, e: Enemy, dt: number) {
   e.dots = e.dots.filter((d) => d.t > 0);
   if (!e.alive) return;
   if (e.frozen > 0) { e.frozen -= dt; return; }
+  // 切り上げられて浮いている（ゆっくり落ちてくる）
+  const fe = e as any; if (fe.floatT > 0) { fe.floatT -= dt; const age = fe.floatMax - fe.floatT; e.pos.y = fe.floatBase + (age < 0.3 ? 3 * (age / 0.3) : 3 * Math.max(0, fe.floatT) / (fe.floatMax - 0.3)); return; }
   if (e.def.dummy) { e.hp = e.maxHp; return; }
   const spd = e.def.spd * (e.slow ? e.slow : 1) * (e.boss && e.hp < e.maxHp * 0.5 ? 1.25 : 1);
   const decoy = g.decoyNear(e.pos, 10);

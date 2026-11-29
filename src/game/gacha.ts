@@ -27,7 +27,7 @@ export function gsel(): GSel {
 }
 export const BANNER_INFO: Record<BannerId, { name: string; ticket: string; desc: string }> = {
   beginner: { name: "はじめての願い", ticket: "ticket_s", desc: "最大50回。50回以内に、自分で選んだ★5キャラが必ず1人手に入る！" },
-  char: { name: "キャラ祈願", ticket: "ticket_g", desc: "キャラクターの祈願。いまは★4キャラ全員（ヒナタ・レン・シオン・ミオ・ルガ・ヨウタ・キョウカ）が登場。配布キャラも出るので、重ねて覚醒を解放できます。★5キャラはまだいないので、★5の枠は★4キャラになります。★3は武器がまだないため、自動で星砂15個に変わります。10回に1回は必ず★4以上！" },
+  char: { name: "キャラ祈願", ticket: "ticket_g", desc: "キャラクターの祈願。★4キャラは全員が登場（配布キャラも出るので、重ねて覚醒を解放できます）。★4のうち50%は選んだ元素の★4キャラ。★3は武器がまだないため、自動で星砂15個に変わります。10回に1回は必ず★4以上！" },
   weapon: { name: "武器祈願", ticket: "ticket_g", desc: "武器だけが出る。欲しい★5武器を指定できる。すり抜けは最大2回まで、3回目の★5は必ず指定武器！" },
 };
 export interface Pull { kind: "char" | "weapon"; id: string; rarity: number; isNew?: boolean; cons?: number; dust: number; sand?: number; lost?: boolean; conv?: boolean }
@@ -48,7 +48,7 @@ export function pull(b: BannerId): Pull {
     if (b === "beginner") { id = beg().sel; kind = "char"; beg().done = true; }
     else if (b === "char") {
       kind = "char"; const target = sel.target[sel.el]!;
-      if (G.g.char || rnd() < 0.5) { id = target; G.g.char = false; }
+      if (G.g.char || rnd() < 0.5 || FIVE_CHARS().length < 2) { id = target; G.g.char = false; }
       else { id = pick(FIVE_CHARS().filter((c) => c.id !== target)).id; G.g.char = true; lost = true; }
     } else {
       if (sel.fate >= 2 || rnd() < 0.5) { id = sel.weapon; sel.fate = 0; }
