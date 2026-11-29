@@ -100,6 +100,7 @@ export function drawFrame(c: C, ox: number, oy: number, L: Look, dir: Dir, f: nu
   if (D === 0) { R(c, cx - 1 + p.lean, torsoTop, 2, 5, L.c2); R(c, cx - 2 + p.lean, torsoTop, 4, 1, L.c2); }
   if (D === 2) R(c, tx + tw - 3, torsoTop, 2, 4, L.c2);
   R(c, tx, torsoTop + 6, tw, 1, L.c3);
+  if (L.scarf) { R(c, tx - 1, torsoTop - 1, tw + 2, 2, L.scarf); R(c, tx - 1, torsoTop, tw + 2, 1, shade(L.scarf, 0.75)); if (D === 1) R(c, cx - 3, torsoTop + 1, 3, 6, L.scarf); else if (D === 2) R(c, tx - 2, torsoTop, 2, 5 + (f % 2), L.scarf); else R(c, tx + tw - 2, torsoTop + 1, 2, 4, L.scarf); }
   if (L.skirt && !p.swim) { R(c, tx - 1, torsoTop + 7, tw + 2, 4, L.c2); R(c, tx - 1, torsoTop + 10, tw + 2, 1, shade(L.c2, 0.75)); }
   else if (!p.swim) R(c, tx, torsoTop + 7, tw, 2, c1D);
   if (L.cape && D === 1) { R(c, cx - 5, torsoTop, 10, 11 + tall, shade(L.c2 === "#ffffff" ? L.c3 : L.c2, 0.85)); R(c, cx - 5, torsoTop, 10, 1, L.c3); }
@@ -154,6 +155,10 @@ export function drawFrame(c: C, ox: number, oy: number, L: Look, dir: Dir, f: nu
   if (acc === "band") R(c, hxx - 1, headTop + 1, hw + 2, 1, L.c3);
   if (acc === "crown") { R(c, hx - 3, headTop - 3, 6, 2, "#ffd84a"); R(c, hx - 3, headTop - 4, 1, 1, "#ffd84a"); R(c, hx, headTop - 5, 1, 2, "#ffd84a"); R(c, hx + 2, headTop - 4, 1, 1, "#ffd84a"); R(c, hx, headTop - 3, 1, 1, "#ff5a8a"); }
   if (acc === "flower") { R(c, hxx + hw - 3, headTop, 3, 3, "#ffffff"); R(c, hxx + hw - 2, headTop + 1, 1, 1, "#ffd84a"); }
+  if (L.streak) { if (D === 0) { R(c, hxx + 2, headTop, 1, 6, L.streak); R(c, hxx + 3, headTop + 3, 1, 3, L.streak); } else if (D === 2) R(c, hxx + 1, headTop + 2, 1, 7, L.streak); else R(c, hx - 1, headTop + 4, 2, 6, L.streak); }
+  if (L.hideEye && D === 0) { R(c, hx - 6, headTop + 3, 5, 6, L.hair); R(c, hx - 2, headTop + 3, 1, 4, shade(L.hair, 0.72)); }
+  if (acc === "witch") { R(c, hxx - 5, headTop - 1, hw + 10, 2, L.c1); R(c, hxx - 5, headTop, hw + 10, 1, shade(L.c1, 0.7)); R(c, hxx + 1, headTop - 5, hw - 2, 4, L.c1); R(c, hxx + 3, headTop - 9, hw - 6, 4, L.c1); R(c, hxx + 5 + (D === 2 ? 2 : 0), headTop - 12, 3, 3, L.c1); R(c, hxx + 1, headTop - 3, hw - 2, 1, L.c3); R(c, hxx + hw - 3, headTop - 4, 2, 2, "#c8a8ff"); R(c, hxx + hw - 2, headTop - 3, 1, 1, "#ffd84a"); }
+  if (acc === "goggles") { R(c, hxx - 1, headTop, hw + 2, 1, "#5a3a2a"); if (D !== 1) { R(c, hxx + 1, headTop - 2, 4, 3, "#8ad8ff"); R(c, hxx + hw - 5, headTop - 2, 4, 3, "#8ad8ff"); R(c, hxx + 1, headTop - 2, 1, 1, "#ffffff"); R(c, hxx + hw - 5, headTop - 2, 1, 1, "#ffffff"); } }
   if (acc === "mask" && D !== 1) { const mx = D === 2 ? hx - 1 : hxx + 1, mw = D === 2 ? 6 : hw - 2; R(c, mx, headTop + 8, mw, 3, shade(L.c1, 1.3)); }
   // front arms + weapon
   if (D !== 2 && !p.swim) { arm(p.hand2, L.skin, L.c1, cx - 6); }

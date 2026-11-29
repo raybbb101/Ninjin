@@ -18,7 +18,7 @@ export class Hud {
     const r = this.root; clear(r);
     this.joyBase = h("div", { class: "joy" }); this.joyKnob = h("div", { class: "knob" }); this.joyBase.append(this.joyKnob); r.append(this.joyBase);
     const mk = (k: string, cls: string, label: string) => { const b = h("div", { class: "btn " + cls }, h("span", {}, label)); r.append(b); this.btn[k] = b; return b; };
-    mk("atk", "b-atk", "攻撃"); mk("e", "b-e", ""); mk("q", "b-q", ""); mk("jump", "b-jump", "跳"); mk("sprint", "b-sprint", "走");
+    mk("atk", "b-atk", "攻撃"); mk("e", "b-e", ""); mk("q", "b-q", ""); mk("jump", "b-jump", "跳"); mk("sprint", "b-sprint", "走"); mk("gadget", "b-gadget", "道具");
     this.btn.e.append(h("i", { class: "cd" }), h("b", { class: "cdt" })); this.btn.q.append(h("i", { class: "en" }));
     this.party = h("div", { class: "party" }); r.append(this.party);
     this.inter = h("div", { class: "inter" }); r.append(this.inter);
@@ -65,20 +65,21 @@ export class Hud {
     addEventListener("wheel", (e) => { I.zoom += e.deltaY * 0.01; }, { passive: true });
     const btn = (k: string, down: () => void, upf?: () => void) => { const b = this.btn[k]; b.addEventListener("pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); b.classList.add("on"); down(); }); const u = (e: Event) => { e.stopPropagation(); b.classList.remove("on"); upf?.(); }; b.addEventListener("pointerup", u); b.addEventListener("pointerleave", u); b.addEventListener("pointercancel", u); };
     let atkTimer: any = 0, eTimer: any = 0, atkFired = false, eFired = false;
-    btn("atk", () => { atkFired = false; I.atkHeld = true; clearTimeout(atkTimer); atkTimer = setTimeout(() => { if (I.atkHeld) { atkFired = true; I.atkHold = true; } }, 360); }, () => { if (!I.atkHeld) return; I.atkHeld = false; clearTimeout(atkTimer); if (!atkFired) I.atkTap = true; });
-    btn("e", () => { eFired = false; clearTimeout(eTimer); eTimer = setTimeout(() => { eFired = true; I.eHold = true; }, 500); }, () => { clearTimeout(eTimer); if (!eFired) I.eTap = true; eFired = true; });
+    btn("atk", () => { atkFired = false; I.atkHeld = true; clearTimeout(atkTimer); atkTimer = setTimeout(() => { if (I.atkHeld) { atkFired = true; I.atkHold = true; } }, 300); }, () => { if (!I.atkHeld) return; I.atkHeld = false; clearTimeout(atkTimer); if (!atkFired) I.atkTap = true; else I.atkRelease = true; });
+    btn("e", () => { eFired = false; I.eHeld = true; clearTimeout(eTimer); eTimer = setTimeout(() => { if (I.eHeld) { eFired = true; I.eHold = true; } }, 450); }, () => { I.eHeld = false; clearTimeout(eTimer); if (!eFired) I.eTap = true; eFired = true; });
     btn("q", () => { I.qTap = true; });
     btn("jump", () => { I.jump = true; });
-    btn("sprint", () => { I.sprint = true; }, () => { I.sprint = false; });
+    btn("sprint", () => { I.dodge = true; I.sprintHold = true; }, () => { I.sprintHold = false; });
+    btn("gadget", () => { I.gadget = true; });
     // keyboard (desktop testing)
     addEventListener("keydown", (e) => {
       if ((e.target as HTMLElement).tagName === "INPUT") return;
       const k = e.key.toLowerCase(); if (this.keys.has(k)) return; this.keys.add(k);
-      if (k === " ") I.jump = true; if (k === "shift") I.sprint = true; if (k === "j") I.atkTap = true; if (k === "k") I.atkHold = true; if (k === "e") I.eTap = true; if (k === "q") I.qTap = true;
+      if (k === " ") I.jump = true; if (k === "shift") { I.dodge = true; I.sprintHold = true; } if (k === "j") I.atkTap = true; if (k === "k") { I.atkHeld = true; I.atkHold = true; } if (k === "e") { I.eHeld = true; setTimeout(() => { if (I.eHeld) I.eHold = true; }, 450); } if (k === "q") I.qTap = true; if (k === "z") I.gadget = true;
       if (["1", "2", "3", "4"].includes(k)) g.switchTo(Number(k) - 1); if (k === "f") g.interactables[0]?.act(); if (k === "m") this.openMenu("map"); if (k === "escape") this.openMenu("main");
       this.keyMove();
     });
-    addEventListener("keyup", (e) => { const k = e.key.toLowerCase(); this.keys.delete(k); if (k === "shift") I.sprint = false; this.keyMove(); });
+    addEventListener("keyup", (e) => { const k = e.key.toLowerCase(); this.keys.delete(k); if (k === "shift") I.sprintHold = false; if (k === "k") { I.atkHeld = false; I.atkRelease = true; } if (k === "e") { if (I.eHeld && !I.eHold) I.eTap = true; I.eHeld = false; } this.keyMove(); });
   }
   keyMove() { if (this.joyId >= 0) return; const k = this.keys, I = this.g.input; I.mx = (k.has("d") ? 1 : 0) - (k.has("a") ? 1 : 0); I.my = (k.has("s") ? 1 : 0) - (k.has("w") ? 1 : 0); const l = Math.hypot(I.mx, I.my); if (l > 1) { I.mx /= l; I.my /= l; } }
   private iconFor = ""; private interKey = ""; private qKey = ""; private miniT = 0;
@@ -94,6 +95,8 @@ export class Hud {
     if (this.iconFor !== m.id) { this.iconFor = m.id; const col = EL_INFO[m.def.el].color; (e.firstElementChild as HTMLElement).style.backgroundImage = `url(${skillIcon(m.def.skill.kind, col)})`; (this.btn.q.firstElementChild as HTMLElement).style.backgroundImage = `url(${skillIcon(m.def.burst.kind, col, true)})`; }
     const q = this.btn.q, en = m.energy / m.maxEnergy; q.style.setProperty("--c", EL_INFO[m.def.el].color);
     (q.querySelector(".en") as HTMLElement).style.background = `conic-gradient(${EL_INFO[m.def.el].color} ${en * 360}deg, rgba(255,255,255,.12) 0)`; q.classList.toggle("ready", en >= 1);
+    this.btn.gadget.style.display = g.training ? "flex" : "none";
+    this.btn.atk.style.background = g.aiming ? `conic-gradient(${g.aimT >= 1.5 ? "#ffd84a" : "rgba(255,255,255,.5)"} ${Math.min(1, g.aimT / 1.5) * 360}deg, rgba(20,18,36,.45) 0)` : "";
     this.btn.jump.firstElementChild!.textContent = p.mode === "air" ? "翔" : p.mode === "glide" ? "降" : p.mode === "climb" ? "登" : "跳";
     this.btn.atk.firstElementChild!.textContent = p.mode === "air" || p.mode === "glide" ? "落下" : "攻撃";
     // party
@@ -113,8 +116,9 @@ export class Hud {
     // boss
     const b = g.bossActive; this.boss.style.display = b ? "block" : "none";
     if (b) this.boss.innerHTML = `<div class="bn">${b.def.name} <small>Lv.${b.lvl}</small></div><div class="bb"><i style="width:${(b.hp / b.maxHp) * 100}%"></i></div>`;
-    const ot = g.trial ? `試練「${g.trial.name}」を起こそう：${g.trial.n} / ${g.trial.need}` : g.ev && g.arena ? `星海の螺旋 第${g.ev.floor}層` : g.arena?.kind === "domain" ? `秘境 ウェーブ ${Math.max(1, g.arena.wave + 1)}` : "";
-    this.obj.style.display = ot ? "block" : "none"; this.obj.textContent = ot;
+    const ot = g.training ? "" : g.trial ? `試練「${g.trial.name}」を起こそう：${g.trial.n} / ${g.trial.need}` : g.ev && g.arena ? `星海の螺旋 第${g.ev.floor}層` : g.arena?.kind === "domain" ? `秘境 ウェーブ ${Math.max(1, g.arena.wave + 1)}` : "";
+    const ot2 = g.training ? "訓練場（Lv.90・天賦Lv.10）" : ot;
+    this.obj.style.display = ot2 ? "block" : "none"; if (this.obj.dataset.t !== ot2) { this.obj.dataset.t = ot2; this.obj.textContent = ot2; if (g.training || g.trial) this.obj.append(h("button", { class: "sub", onpointerdown: (e: Event) => { e.stopPropagation(); g.leaveArena(false); } }, "出る")); }
     this.coopTag.textContent = g.role === "solo" ? "" : g.role === "host" ? `マルチ中（ホスト）・${g.remotes.size + 1}人` : "マルチ中（ゲスト）";
     this.fpsEl.textContent = S.settings.fps ? `${fps.toFixed(0)} fps / ${g.gfx.q}` : "";
     this.miniT -= dt; if (this.miniT <= 0) { this.miniT = 0.1; this.drawMini(); }

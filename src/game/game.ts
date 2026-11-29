@@ -5,7 +5,8 @@ import { FxSystem, type FxOpts } from "../gfx/fx";
 import { PlayerActor, dirFor } from "./actor";
 import { Member } from "./member";
 import { Enemy } from "./enemy";
-import { applyHit, castSkill, normalAttack, plunge, updateEnemy, NA, type Hit, type Proj, type Field } from "./combat";
+import { applyHit, updateEnemy, reactBase, type Hit } from "./combat";
+import * as KIT from "./kits";
 import { S, persist, markDirty, addItem, has } from "./state";
 import { initWorld, POIS, byId, START, type Poi } from "../world/worldgen";
 import { heightAt, regionAt, SEA, HALF } from "../world/terrain";
@@ -21,11 +22,13 @@ import { charById } from "../data/characters";
 import { questOnEvent, dailyEvent } from "./quests";
 import { CHARS } from "../data/characters";
 import { WEAPONS } from "../data/weapons";
-import { REACTIONS, type El as ElT } from "../data/elements";
+import { REACT_LIST, type El as ElT } from "../data/elements";
 import { CARDS, cardById } from "../data/cards";
 import { EXTRA } from "./stats";
 
-export interface Input { mx: number; my: number; sprint: boolean; atkHeld: boolean; atkTap: boolean; atkHold: boolean; eTap: boolean; eHold: boolean; qTap: boolean; jump: boolean; camDX: number; camDY: number; zoom: number }
+export interface Proj { pos: THREE.Vector3; vel: THREE.Vector3; hit: Hit; life: number; r: number; pierce: boolean; hitIds: Set<number>; fx: any; home?: Enemy | null; aoe?: number }
+export interface Field { pos: THREE.Vector3; r: number; t: number; tick: number; every: number; onTick: (f: Field) => void; follow?: boolean; off?: number[]; fxName?: string; el?: DmgEl; fxEvery?: number; fxT?: number; fxScale?: number }
+export interface Input { mx: number; my: number; sprint: boolean; atkHeld: boolean; atkTap: boolean; atkHold: boolean; eTap: boolean; eHold: boolean; eHeld: boolean; qTap: boolean; jump: boolean; atkRelease: boolean; dodge: boolean; sprintHold: boolean; gadget: boolean; camDX: number; camDY: number; zoom: number }
 export interface Num { x: number; y: number; z: number; text: string; color: string; t: number; big: boolean }
 export class RemotePlayer {
   bb: Billboard; charId = ""; pos = new THREE.Vector3(); target = new THREE.Vector3(); face = 0; f = 0; mode = "ground"; name = "友達"; hp = 1; members: string[] = [];
@@ -44,7 +47,7 @@ export class Game {
   enemies = new Map<number, Enemy>(); projs: Proj[] = []; eprojs: { pos: THREE.Vector3; vel: THREE.Vector3; dmg: number; el: DmgEl; life: number; fx: any; local: boolean }[] = []; fields: Field[] = [];
   timers: { t: number; f: () => void }[] = []; nums: Num[] = []; tele: { mesh: THREE.Mesh; t: number; max: number }[] = [];
   camYaw = 0; camPitch = 0.42; camDist = 11; camT = new THREE.Vector3(); shakeT = 0;
-  input: Input = { mx: 0, my: 0, sprint: false, atkHeld: false, atkTap: false, atkHold: false, eTap: false, eHold: false, qTap: false, jump: false, camDX: 0, camDY: 0, zoom: 0 };
+  input: Input = { mx: 0, my: 0, sprint: false, atkHeld: false, atkTap: false, atkHold: false, eTap: false, eHold: false, eHeld: false, qTap: false, jump: false, atkRelease: false, dodge: false, sprintHold: false, gadget: false, camDX: 0, camDY: 0, zoom: 0 };
   now = 0; hour = 9; stats = { reacts: 0 }; eclipse = 0; evMove = 0; partyDmgT = 0; partyDmgV = 0; buffAtk = 0; buffAtkVal = 0; shield = 0; shieldT = 0; switchCd = 0;
   combo = 0; comboT = 0; atkT = 0; atkFrameT = 0; atkQueued = false; holdT = 0; charging = false; burstLock = 0;
   pid = 1; role: "solo" | "host" | "guest" = "solo"; net: any = null; remotes = new Map<number, RemotePlayer>(); netEcho = false;
@@ -64,7 +67,7 @@ export class Game {
     if ((!S.pos.x && !S.pos.z) || !S.flags.v03) { S.pos = { x: START.x, y: heightAt(START.x, START.z), z: START.z }; S.flags.v03 = 1; }
     this.player = new PlayerActor(this.gfx.scene, S.party[0]);
     this.player.pos.set(S.pos.x, heightAt(S.pos.x, S.pos.z), S.pos.z); this.player.stamMax = S.stamMax; this.player.stamina = S.stamMax;
-    this.player.onPlungeLand = () => plunge(this, this.cur); this.player.onDrown = () => this.wipe("溺れてしまった…");
+    this.player.onPlungeLand = () => KIT.plungeAttack(this, this.cur, this.player.fallStartY - this.player.pos.y); this.player.onDrown = () => this.wipe("溺れてしまった…");
     this.camYaw = 0; this.player.face = Math.PI; this.camT.copy(this.player.pos);
     this.buildParty();
     for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff3a3a, transparent: true, opacity: 0.6, depthWrite: false })); m.visible = false; m.renderOrder = 3; this.gfx.scene.add(m); this.telePool.push(m); }
@@ -73,6 +76,12 @@ export class Game {
     bus.on("chars", () => { if (this.trial) return; const ids = this.myParty().filter((id) => S.chars[id]); if (ids.join() !== this.members.map((m) => m.id).join()) this.buildParty(); else this.members.forEach((m) => m.refresh()); });
     bus.on("daily", (k: string, n: number) => dailyEvent(k, n));
     bus.on("reaction", (name: string, pid: number) => this.onReaction(name, pid));
+    bus.on("kill", (e: Enemy) => {
+      const lh = e.lastHit; const mc = this.members.find((x) => x.id === "mc");
+      if (mc && lh?.src === "mc" && lh.cat === "skill" && mc.pOn(1) && (mc.st2.regenCd || 0) < this.now) { mc.st2.regenCd = this.now + 5; mc.st2.regenUntil = this.now + 5; }
+      for (const B of KIT.K.blades) if (B.m.cOn(2) && B.add < 7) { B.add += 2.5; B.t += 2.5; }
+    });
+    bus.on("froze", (e: Enemy, h: Hit) => { const ren = this.members.find((x) => x.id === "ren"); if (h.tag === "renE" && ren?.pOn(1)) KIT.particles(this, e.pos, "frost", 2); });
   }
   applyQuality() { const Q = QUALITY[this.gfx.q]; this.view.near = Q.near; this.view.grassN = Q.grass; }
   get cur() { return this.members[this.active]; }
@@ -98,10 +107,11 @@ export class Game {
     if (this.role === "guest") { this.net?.send({ t: "hit", id: e.id, h }); e.hurtFlash = 0.15; }
     else applyHit(this, e, h);
   }
-  hitCircle(c: THREE.Vector3, r: number, h: Hit) { let n = 0; for (const e of this.enemiesNear(c, r)) { this.sendHit(e, { ...h, crit: Math.random() < h.cr }); n++; } this.elementAt(c, h.el, r); return n; }
+  rollCrit(e: Enemy, h: Hit) { if ((h as any).fc) return true; const frost = e.aura?.el === "frost" || e.frozen > 0; return Math.random() < h.cr + (frost ? (h as any).frostCr || 0 : 0); }
+  hitCircle(c: THREE.Vector3, r: number, h: Hit) { let n = 0; for (const e of this.enemiesNear(c, r)) { this.sendHit(e, { ...h, crit: this.rollCrit(e, h) }); n++; } this.elementAt(c, h.el, r); return n; }
   hitArc(c: THREE.Vector3, face: number, r: number, arc: number, h: Hit) {
     let n = 0; const fx = Math.sin(face), fz = Math.cos(face);
-    for (const e of this.enemiesNear(c, r)) { const dx = e.pos.x - c.x, dz = e.pos.z - c.z, l = Math.hypot(dx, dz) || 1; if ((dx * fx + dz * fz) / l > Math.cos(arc) || l < 1) { this.sendHit(e, { ...h, crit: Math.random() < h.cr }); n++; this.fxAt("hit-spark", e.pos.clone().setY(e.pos.y + 0.9), h.el, 0.8); } }
+    for (const e of this.enemiesNear(c, r)) { const dx = e.pos.x - c.x, dz = e.pos.z - c.z, l = Math.hypot(dx, dz) || 1; if ((dx * fx + dz * fz) / l > Math.cos(arc) || l < 1) { this.sendHit(e, { ...h, crit: this.rollCrit(e, h) }); n++; this.fxAt("hit-spark", e.pos.clone().setY(e.pos.y + 0.9), h.el, 0.8); } }
     this.elementAt(c.clone().add(new THREE.Vector3(fx * r * 0.6, 0, fz * r * 0.6)), h.el, r * 0.6);
     if (n) this.hitStop(0.04);
     return n;
@@ -112,7 +122,7 @@ export class Game {
     return n;
   }
   hitStopT = 0; hitStop(t: number) { this.hitStopT = Math.max(this.hitStopT, t); }
-  shoot(m: Member, from: THREE.Vector3, tgt: Enemy | null, speed: number, h: Hit, o: { r?: number; scale?: number; aoe?: number; pierce?: boolean; life?: number } = {}, onHit?: () => void) {
+  shoot(m: Member, from: THREE.Vector3, tgt: Enemy | null, speed: number, h: Hit, o: { r?: number; scale?: number; aoe?: number; pierce?: boolean; life?: number; [k: string]: any } = {}, onHit?: () => void) {
     const dir = tgt ? tgt.pos.clone().add(new THREE.Vector3(0, tgt.body === "wisp" ? 1.3 * tgt.def.scale : 0.7 * tgt.def.scale, 0)).sub(from).normalize() : new THREE.Vector3(Math.sin(this.player.face), 0, Math.cos(this.player.face));
     this.shootDir(m, from, dir, speed, h, o, onHit, tgt);
   }
@@ -130,7 +140,7 @@ export class Game {
     if (particle && m) this.fxAt("mote", this.player.pos.clone().setY(this.player.pos.y + 1.6), m.def.el, 1.2, false, { life: 0.5, loop: true });
   }
   healParty(v: number, pid: number, src?: Member) { if (pid !== this.pid) { this.net?.send({ t: "heal", v, to: pid }); return; } const hb = src ? 1 + src.st.heal : 1; for (const m of this.members) if (!m.dead) m.hp = Math.min(m.st.hp, m.hp + m.st.hp * v * hb); this.num(this.player.pos, "+" + Math.round(this.cur.st.hp * v * hb), "#8aff8a", false); }
-  healActive(v: number, src: Member) { const m = this.cur; if (m.dead) return; const amt = (src.st.hp * 0.3 + m.st.hp * 0.7) * v * (1 + src.st.heal); m.hp = Math.min(m.st.hp, m.hp + amt); this.num(this.player.pos, "+" + Math.round(amt), "#8aff8a", false); }
+  healActive(v: number, src: Member, flat = 0) { const m = this.cur; if (m.dead) return; const amt = ((src.st.hp * 0.3 + m.st.hp * 0.7) * v + flat) * (1 + src.st.heal); m.hp = Math.min(m.st.hp, m.hp + amt); this.num(this.player.pos, "+" + Math.round(amt), "#8aff8a", false); }
   addShield(v: number, pid: number) { if (pid !== this.pid) { this.net?.send({ t: "shield", v, to: pid }); return; } this.addShieldAbs(this.cur.st.hp * v, 12); }
   addShieldAbs(v: number, t: number) { this.shield = Math.max(this.shield, v); this.shieldT = t; this.fxAt("ward", this.player.pos, this.cur.def.el, 1.2, false, { follow: this.player.bb.root, loop: true, life: Math.min(t, 6) }); }
   posOfPid(pid: number) { if (pid === this.pid) return this.player.pos; return this.remotes.get(pid)?.pos || this.player.pos; }
@@ -150,12 +160,54 @@ export class Game {
     if (this.net && !this.netEcho) this.net.send({ t: "tele", p: [c.x, c.y, c.z], r, d: kind === "cast" ? 1.1 : 0.65 });
   }
   showTele(c: THREE.Vector3, r: number, dur: number) { const m = this.telePool.find((x) => !x.visible); if (!m) return; m.visible = true; m.position.set(c.x, (this.arena ? this.arena.center.y : heightAt(c.x, c.z)) + 0.12, c.z); m.scale.setScalar(r); this.tele.push({ mesh: m, t: 0, max: dur }); }
-  enemyAttack(e: Enemy, c: THREE.Vector3, r: number, mult: number, el: DmgEl) {
+  enemyAttack(e: Enemy, c: THREE.Vector3, r: number, mult: number, el: DmgEl, impact = 1) {
     const dmg = e.atk * mult * (e.slowT > 0 ? 0.7 : 1);
-    this.checkPlayerHit(c, r, dmg, el, e.lvl);
-    if (this.net) this.net.send({ t: "eatk", c: [c.x, c.y, c.z], r, dmg, el, lvl: e.lvl });
+    for (const d of KIT.K.decoys) if (dist2(d.pos.x, d.pos.z, c.x, c.z) < (r + 0.6) ** 2) d.hp -= dmg;
+    this.checkPlayerHit(c, r, dmg, el, e.lvl, impact);
+    if (this.net) this.net.send({ t: "eatk", c: [c.x, c.y, c.z], r, dmg, el, lvl: e.lvl, im: impact });
   }
-  checkPlayerHit(c: THREE.Vector3, r: number, dmg: number, el: DmgEl, lvl: number) { const p = this.player.pos; if (dist2(p.x, p.z, c.x, c.z) < (r + 0.4) ** 2 && Math.abs(p.y - c.y) < 3 + r * 0.3) this.hurt(dmg, el, lvl); }
+  checkPlayerHit(c: THREE.Vector3, r: number, dmg: number, el: DmgEl, lvl: number, impact = 1) { const p = this.player.pos; if (dist2(p.x, p.z, c.x, c.z) < (r + 0.4) ** 2 && Math.abs(p.y - c.y) < 3 + r * 0.3) this.hurt(dmg, el, lvl, impact, c); }
+  decoyNear(pos: THREE.Vector3, r: number) { let best: KIT.Decoy | null = null, bd = r * r; for (const d of KIT.K.decoys) { const dd = dist2(d.pos.x, d.pos.z, pos.x, pos.z); if (dd < bd) { bd = dd; best = d; } } return best; }
+  teamAtkT = 0; teamMoveT = 0; shieldEl: DmgEl | null = null; staggerT = 0;
+  label(pos: THREE.Vector3, text: string, color: string, small = false) { this.nums.push({ x: pos.x, y: pos.y + (small ? 2.2 : 2.8), z: pos.z, text, color, t: 0, big: !small }); }
+  // ---------- 元素粒子・結晶・種 ----------
+  parts: { pos: THREE.Vector3; el: ElT; t: number; fx: any }[] = [];
+  crystals: { pos: THREE.Vector3; el: ElT; t: number; mesh: THREE.Mesh; v: number }[] = [];
+  seeds: { pos: THREE.Vector3; t: number; mesh: THREE.Mesh; h: Hit }[] = [];
+  spawnParticle(pos: THREE.Vector3, el: ElT) { if (this.parts.length > 30) return; const fx = this.fx.spawn("mote", pos, { el, scale: 1.4, loop: true, life: 99 }); this.parts.push({ pos: pos.clone(), el, t: 0, fx }); }
+  dropCrystal(pos: THREE.Vector3, el: ElT, h: Hit) {
+    const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.4), new THREE.MeshBasicMaterial({ color: EL_INFO[el].color })); mesh.position.copy(pos).setY(pos.y + 0.6); this.gfx.scene.add(mesh);
+    this.crystals.push({ pos: pos.clone(), el, t: 15, mesh, v: reactBase(h.lvl) * 1.6 * (1 + (4.44 * h.em) / (h.em + 1400)) });
+  }
+  spawnSeed(pos: THREE.Vector3, h: Hit) {
+    if (this.seeds.length >= 5) { const s = this.seeds.shift()!; this.burstSeed(s, "grass"); }
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), new THREE.MeshBasicMaterial({ color: 0x8ad84a })); mesh.position.copy(pos).setY(pos.y + 0.4); this.gfx.scene.add(mesh);
+    this.seeds.push({ pos: pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2, 0, (Math.random() - 0.5) * 2)), t: 6, mesh, h });
+  }
+  burstSeed(s: { pos: THREE.Vector3; mesh: THREE.Mesh; h: Hit }, kind: "grass" | "fire" | "volt") {
+    s.mesh.removeFromParent(); const rb = reactBase(s.h.lvl) * (1 + (16 * s.h.em) / (s.h.em + 2000) + s.h.rb);
+    if (this.role === "guest") return;
+    if (kind === "grass") { this.fxAt("react-bloom", s.pos, "grass", 1.2); for (const e of this.enemiesNear(s.pos, 3)) this.damageEnemy(e, rb * 2, false, "grass", "", s.h.src, true); }
+    if (kind === "fire") { this.fxAt("starfall", s.pos, "fire", 0.7); this.label(s.pos, "火の実", "#ffb06a"); bus.emit("reaction", "火の実", s.h.pid); for (const e of this.enemiesNear(s.pos, 5)) this.damageEnemy(e, rb * 3, false, "grass", "", s.h.src, true); }
+    if (kind === "volt") { const e = KIT.K && [...this.enemies.values()].filter((x) => x.alive).sort((a, b) => a.pos.distanceToSquared(s.pos) - b.pos.distanceToSquared(s.pos))[0]; this.label(s.pos, "雷の実", "#d0a0ff"); bus.emit("reaction", "雷の実", s.h.pid); if (e) { this.fx.spawn("orb", s.pos, { el: "grass", scale: 1, loop: true, life: 0.3, vel: e.pos.clone().sub(s.pos).multiplyScalar(3) }); this.later(0.3, () => this.damageEnemy(e, rb * 3, false, "grass", "", s.h.src, true)); } }
+  }
+  updateParts(dt: number) {
+    const p = this.player;
+    for (let i = this.parts.length - 1; i >= 0; i--) {
+      const q = this.parts[i]; q.t += dt;
+      if (q.t > 0.5) { const tg = p.pos.clone().setY(p.pos.y + 1); const d = tg.clone().sub(q.pos); const l = d.length(); q.pos.addScaledVector(d, Math.min(1, (12 * dt) / Math.max(0.01, l))); if (l < 0.8 || q.t > 6) { this.gainParticle(q.el); q.fx?.kill(); this.parts.splice(i, 1); continue; } }
+      if (q.fx) q.fx.mesh.position.copy(q.pos);
+    }
+    for (let i = this.crystals.length - 1; i >= 0; i--) {
+      const c = this.crystals[i]; c.t -= dt; c.mesh.rotation.y += dt * 2;
+      if (dist2(c.pos.x, c.pos.z, p.pos.x, p.pos.z) < 2.2 && Math.abs(c.pos.y - p.pos.y) < 2) { this.addShieldAbs(c.v, 15); this.shieldEl = c.el; this.label(p.pos, "宝殻シールド", EL_INFO[c.el].color, true); c.mesh.removeFromParent(); this.crystals.splice(i, 1); continue; }
+      if (c.t <= 0) { c.mesh.removeFromParent(); this.crystals.splice(i, 1); }
+    }
+    for (let i = this.seeds.length - 1; i >= 0; i--) { const s = this.seeds[i]; s.t -= dt; s.mesh.scale.setScalar(1 + Math.sin(this.now * 8) * 0.1); if (s.t <= 0) { this.seeds.splice(i, 1); this.burstSeed(s, "grass"); } }
+  }
+  gainParticle(el: ElT) {
+    for (const x of this.members) { if (x.dead) continue; const base = x.def.el === el ? 3 : 1; const on = x === this.cur ? 1 : 0.6; x.energy = Math.min(x.maxEnergy, x.energy + base * on * x.st.er); }
+  }
   enemyProjectile(e: Enemy, dir: THREE.Vector3, el: DmgEl) {
     const from = e.pos.clone().add(new THREE.Vector3(0, e.body === "wisp" ? 1.3 * e.def.scale : 1, 0)), vel = dir.clone().multiplyScalar(e.boss ? 13 : 11);
     const dmg = e.atk * (e.boss ? 0.9 : 0.85);
@@ -166,13 +218,19 @@ export class Game {
     const f = this.fx.spawn("orb", from, { el: el === "phys" ? "smoke" : el, scale: 0.8, loop: true, life: 2, vel });
     this.eprojs.push({ pos: from.clone(), vel, dmg, el, life: 2, fx: f, local });
   }
-  hurt(raw: number, el: DmgEl, lvl: number) {
+  hurt(raw: number, el: DmgEl, lvl: number, impact = 1, from?: THREE.Vector3) {
     const p = this.player, m = this.cur;
     if (p.invuln > 0 || m.dead || this.burstLock > 0) return;
-    let dmg = raw * (1 - m.st.def / (m.st.def + 5 * lvl + 500));
-    if (this.shield > 0) { const a = Math.min(this.shield, dmg); this.shield -= a; dmg -= a; if (this.shield <= 0) this.shieldT = 0; }
+    const def = m.st.def * (m.st2.defBuffT > this.now ? 1.25 : 1);
+    let dmg = raw * (1 - def / (def + 5 * lvl + 500));
+    if (m.id === "mc" && m.cOn(4) && KIT.K.ch) dmg *= 0.9;
+    if (this.shield > 0) { const k = this.shieldEl && this.shieldEl === el ? 2.5 : 1; const a = Math.min(this.shield * k, dmg); this.shield -= a / k; dmg -= a; if (this.shield <= 0) { this.shieldT = 0; this.shieldEl = null; } }
     if (dmg <= 0) return;
     m.hp -= dmg; p.hurtT = 0.25; p.invuln = 0.35; this.num(p.pos, Math.round(dmg) + "", "#ff6a6a", false); this.shake(0.12);
+    // 中断耐性：攻撃の強さが耐性を上回るとよろける
+    const poise = 1 + (this.shield > 0 ? 2 : 0) + (m.st2.poiseT > this.now ? 2 : 0);
+    if (impact > poise && from && p.mode === "ground") { const d = p.pos.clone().sub(from).setY(0); if (d.lengthSq() < 0.01) d.set(0, 0, 1); d.normalize(); p.pos.addScaledVector(d, 1.2 + impact * 0.4); p.collide(); this.staggerT = 0.45; p.hurtT = 0.45; this.atkT = 0; this.aiming = false; if (KIT.K.ch) KIT.K.ch.t = 9; }
+    if (m.id === "ren" && m.cOn(4) && m.hp < m.st.hp * 0.2 && m.hp > 0 && (m.st2.c4cd || 0) < this.now) { m.st2.c4cd = this.now + 60; this.addShieldAbs(m.st.hp * 0.3, 20); this.shieldEl = "frost"; this.label(p.pos, "とっておきの策", "#9ae8ff"); }
     if (m.hp <= 0) this.memberDown();
   }
   memberDown() {
@@ -213,6 +271,7 @@ export class Game {
     if (this.net) this.net.send({ t: "kill", id: e.id, def: e.def.id, lvl: e.lvl });
     if (e.camp && !e.arena) this.checkCamp(e.camp);
     if (e.bossId) this.bossDefeated(e.bossId, e);
+    bus.emit("kill", e);
   }
   rewardKill(defId: string, lvl: number, pos?: THREE.Vector3) {
     const d = enemyById(defId), fam = DROP_FAMILY[d.drop], tier = lvl >= 40 ? 2 : lvl >= 20 ? 1 : 0, rng = Math.random;
@@ -229,6 +288,7 @@ export class Game {
   // element puzzles ------------------------------------------------------------
   elementAt(pos: THREE.Vector3, el: DmgEl, r = 1.5) {
     if (el === "phys" || this.role === "guest") return;
+    if (el === "fire" || el === "volt") for (let i = this.seeds.length - 1; i >= 0; i--) { const s = this.seeds[i]; if (dist2(s.pos.x, s.pos.z, pos.x, pos.z) < (r + 2) ** 2) { this.seeds.splice(i, 1); this.burstSeed(s, el); } }
     for (const p of POIS) {
       if (p.type !== "puzzle" || S.opened["puz" + p.id] || dist2(p.x, p.z, pos.x, pos.z) > 100) continue;
       const lit = (S.flags["lit_" + p.id] ||= [0, 0, 0]) as number[];
@@ -339,7 +399,7 @@ export class Game {
   domainLevel(lv: number) { return [8, 24, 42, 62][lv - 1] + worldLevel() * 2; }
   startDomain(id: string, lv: number) {
     const kind = byId.get(id)!.data.kind;
-    const pool = kind === "relic" ? ["bandit", "archer", "shaman", "golem"] : kind === "book" ? ["puff_fire", "puff_water", "wisp_volt", "wisp_star"] : ["golem", "wisp_frost", "puff_frost", "bandit"];
+    const pool = kind === "relic" ? ["bandit", "archer", "shaman", "golem"] : kind === "book" ? ["puff_fire", "puff_water", "wisp_volt", "wisp_grass"] : ["golem", "wisp_frost", "puff_frost", "bandit"];
     const r = new Rng(lv * 7 + id.length), coop = this.role === "host" ? 1 : 0;
     const waves = [0, 1, 2].slice(0, lv >= 3 ? 3 : 2).map((w) => Array.from({ length: 3 + w + (lv >= 3 ? 1 : 0) + coop }, () => r.pick(pool)));
     this.enterArena("domain", id, lv, waves, this.domainLevel(lv));
@@ -378,7 +438,7 @@ export class Game {
     const A = this.arena!; A.wave++;
     if (A.wave >= A.waves.length) { this.arenaDone(); return; }
     bus.emit("toast", `ウェーブ ${A.wave + 1} / ${A.waves.length}`); this.net?.send({ t: "toast", s: `ウェーブ ${A.wave + 1} / ${A.waves.length}` });
-    A.waves[A.wave].forEach((id, i) => { const a = (i / A.waves[A.wave].length) * Math.PI * 2, tr = A.kind === "trial"; const e = this.addEnemy(id, A.elvl + (enemyById(id).boss ? 3 : 0), tr ? A.center.x + (i - 1) * 2.6 : A.center.x + Math.cos(a) * 9, tr ? A.center.z + 8.5 : A.center.z - 2 + Math.sin(a) * 6); e.arena = true; e.groundFn = (x, z) => this.player.groundAt(x, z); e.pos.y = A.center.y; e.home.copy(e.pos); this.fxAt("beacon", e.pos, "shadow", 0.8); });
+    A.waves[A.wave].forEach((id, i) => { const a = (i / A.waves[A.wave].length) * Math.PI * 2, tr = A.kind === "trial" || A.kind === "training"; const e = this.addEnemy(id, A.elvl + (enemyById(id).boss ? 3 : 0), tr ? A.center.x + (i - 1) * 2.6 : A.center.x + Math.cos(a) * 9, tr ? A.center.z + 8.5 : A.center.z - 2 + Math.sin(a) * 6); e.arena = true; e.groundFn = (x, z) => this.player.groundAt(x, z); if (A.kind === "trial" && this.trial) { const au = (this.trial as any).aura; e.innate = au; e.aura = { el: au, t: 999 }; } e.pos.y = A.center.y; e.home.copy(e.pos); this.fxAt("beacon", e.pos, "wind", 0.8); });
   }
   leaveArena(win: boolean) {
     const A = this.arena; if (!A) return;
@@ -386,28 +446,41 @@ export class Game {
     A.mesh.removeFromParent(); this.arena = null; this.player.arenaR = 0;
     if (this.role === "host") this.net?.send({ t: "arenaOut" });
     this.player.pos.copy(A.ret); this.player.mode = "ground"; this.camT.copy(this.player.pos);
-    if (this.trial) { this.trial = null; this.members = []; this.buildParty(); }
+    KIT.resetKits(this);
+    if (this.trial || this.training) { this.trial = null; this.training = null; this.members = []; this.buildParty(); }
     if (A.kind === "event") this.endEvent();
     bus.emit("arena", false); void win;
   }
   arenaDone() {
-    const A = this.arena!; A.done = true;
+    const A = this.arena!; if (A.kind === "training") return; A.done = true;
     if (A.kind === "event") { this.net?.send({ t: "evClear", floor: this.ev?.floor }); this.eventFloorClear(); }
     else bus.emit("arenaWin", A);
   }
   // ---------------- 元素の試練 ----------------
+  // 試練用キャラ：その元素を使えるキャラ（なければ挑戦できない）
+  static trialChar(use: string) { const el = use === "frozen" ? "frost" : use; return CHARS.find((c) => c.el === el); }
+  makeTempMembers(ids: string[], lvl: number, asc: number, tal: number) { return ids.map((id) => new Member(id, ids, { cs: { id, lvl, exp: 0, asc, cons: 0, tal: [tal, tal, tal], weapon: -1, relics: {} }, w: null })); }
   startTrial(key: string) {
     if (this.role !== "solo") { bus.emit("toast", "マルチ中は試練に入れません"); return; }
-    const r = REACTIONS[key], els = key.split("+") as [ElT, ElT];
-    const pick = (el: ElT) => (CHARS.find((c) => c.el === el && S.chars[c.id]) || CHARS.find((c) => c.el === el && c.rarity === 4) || CHARS.find((c) => c.el === el))!;
-    const ids = [pick(els[0]).id, pick(els[1]).id];
-    this.members = ids.map((id) => { const d = charById(id), w = WEAPONS.find((x) => x.type === d.weapon && x.rarity === 4)!; return new Member(id, ids, { cs: { id, lvl: 50, exp: 0, asc: 3, cons: 0, tal: [6, 6, 6], weapon: -1, relics: {} }, w: { uid: -1, id: w.id, lvl: 50, exp: 0, asc: 3, ref: 1 } }); });
+    const r = REACT_LIST.find((x) => x.id === key)!, tr = r.trial!, c = Game.trialChar(tr.use as string);
+    if (!c) { bus.emit("toast", "このキャラクターはまだいません"); return; }
+    const ids = [c.id]; this.members = this.makeTempMembers(ids, 60, 4, 8);
     this.active = 0; this.player.setChar(ids[0]); bus.emit("party");
-    this.trial = { key, name: r.name, n: 0, need: 3, els };
+    this.trial = { key, name: r.name, n: 0, need: 3, els: [tr.aura, (tr.use === "frozen" ? "frost" : tr.use) as ElT], aura: tr.aura } as any;
     this.enterArena("trial", key, 1, [["dummy", "dummy", "dummy"]], 30);
   }
+  // 訓練場：レベル90・天賦10で戦える（期間限定）
+  training: null | { mode: string; enemy: string; lvl: number } = null; aiming = false; aimT = 0; sprintLatch = false; dodgeT = 0;
+  startTraining(mode: "dummy" | "enemy" | "none", enemy = "bandit", lvl = 50) {
+    if (this.role !== "solo") { bus.emit("toast", "マルチ中は入れません"); return; }
+    const ids = this.myParty().filter((id) => S.chars[id]); if (!ids.length) return;
+    this.members = this.makeTempMembers(ids, 90, 6, 10); this.active = 0; this.player.setChar(ids[0]); bus.emit("party");
+    this.training = { mode, enemy, lvl };
+    const waves = mode === "dummy" ? [["dummy", "dummy", "dummy"]] : mode === "enemy" ? [[enemy, enemy, enemy]] : [[]];
+    this.enterArena("training", "training", 1, waves, lvl);
+  }
   onReaction(name: string, pid: number) {
-    if (this.trial && pid === this.pid && name === this.trial.name && !this.arena?.done) {
+    if (this.trial && pid === this.pid && (name === this.trial.name || (this.trial.key === "voltseed" && name === "雷の実") || (this.trial.key === "fireseed" && name === "火の実")) && !this.arena?.done) {
       this.trial.n++; bus.emit("toast", `「${name}」${this.trial.n} / ${this.trial.need}`);
       if (this.trial.n >= this.trial.need) { this.arena!.done = true; const first = !(S.flags.trials ||= {})[this.trial.key]; S.flags.trials[this.trial.key] = 1; if (first) { addItem("gem", 60); addItem("exp2", 2); } markDirty(); bus.emit("trialWin", this.trial, first); }
     }
@@ -417,7 +490,7 @@ export class Game {
   weekSeed() { return Math.floor((Date.now() / 86400000 + 3) / 7); }
   eventWaves(floor: number): string[][] {
     const r = new Rng(this.weekSeed() * 97 + floor * 13), coop = this.role === "host" ? 1 : 0;
-    const pool = ["bandit", "archer", "shaman", "guard", "golem", "golem_frost", "puff_fire", "puff_water", "puff_volt", "puff_frost", "wisp_star", "wisp_shadow", "mage_fire", "mage_water", "mage_volt", "mage_frost"];
+    const pool = ["bandit", "archer", "shaman", "guard", "golem", "golem_frost", "puff_fire", "puff_water", "puff_volt", "puff_frost", "wisp_grass", "wisp_wind", "mage_fire", "mage_water", "mage_volt", "mage_frost"];
     const n = 3 + Math.floor(floor / 3) + coop;
     const w1 = Array.from({ length: n }, () => r.pick(pool));
     const w2 = floor % 4 === 0 ? [["boss_puff", "boss_storm", "boss_wisp", "boss_grove", "boss_golem", "boss_knight"][(floor / 4 - 1 + this.weekSeed()) % 6]] : Array.from({ length: n }, () => r.pick(pool));
@@ -462,17 +535,19 @@ export class Game {
   switchTo(i: number, force = false) {
     if (i === this.active || i >= this.members.length || this.members[i].dead) return;
     if (!force && (this.switchCd > 0 || this.atkT > 0 || !["ground", "air", "glide", "swim"].includes(this.player.mode))) return;
+    if (KIT.K.ch) KIT.K.ch.t = 9; KIT.K.throwHold = null; this.aiming = false;
     this.active = i; this.switchCd = 1; this.player.setChar(this.cur.id); this.fxAt("hit-spark", this.player.pos.clone().setY(this.player.pos.y + 1), this.cur.def.el, 1.2); bus.emit("party");
+    KIT.swapIn(this, this.cur);
   }
-  tryE(hold: boolean) {
-    const m = this.cur; if (m.charges <= 0 || this.player.mode === "climb" || this.player.mode === "swim" || this.player.mode === "dash") return;
-    m.charges--; if (m.cdE <= 0) m.cdE = m.eCdFull * (hold ? 1.3 : 1); this.atkT = 0.35; this.atkFrameT = 0.35;
-    castSkill(this, m, false); bus.emit("sfx", "skill");
+  tryE(mode: "tap" | "hold") {
+    const m = this.cur; if (m.charges <= 0 || this.player.mode === "climb" || this.player.mode === "swim" || this.player.mode === "dash" || this.staggerT > 0) return;
+    m.charges--; if (m.cdE <= 0) m.cdE = m.eCd(mode === "hold"); this.atkT = mode === "hold" ? 0.15 : 0.35; this.atkFrameT = 0.35; this.aiming = false;
+    KIT.skill(this, m, mode); bus.emit("sfx", "skill");
   }
   tryQ() {
     const m = this.cur; if (m.energy < m.maxEnergy || ["climb", "swim", "dash", "glide"].includes(this.player.mode)) return;
-    m.energy = 0; this.burstLock = 0.8; this.atkT = 0.6; this.atkFrameT = 0.6; this.player.invuln = 1; bus.emit("burst", m.id);
-    castSkill(this, m, true);
+    m.energy = 0; this.burstLock = 0.8; this.atkT = 0.6; this.atkFrameT = 0.6; this.player.invuln = 1; this.aiming = false; bus.emit("burst", m.id);
+    KIT.burst(this, m);
   }
   update(dt: number) {
     if (this.hitStopT > 0) { this.hitStopT -= dt; dt *= 0.15; }
@@ -487,15 +562,21 @@ export class Game {
     let mx = I.my * sx + I.mx * cz, mz = I.my * cz - I.mx * sx;
     const locked = this.atkT > 0 && p.mode === "ground" || this.dialogOpen || this.paused;
     if (this.dialogOpen || this.paused) { mx = mz = 0; }
-    p.update(dt, mx, mz, I.sprint && !locked, locked);
+    // 回避とダッシュ：短く押すと回避、少し長押しすると離しても走り続ける
+    if (I.dodge) { I.dodge = false; if (!locked && p.mode === "ground" && this.dodgeT <= 0 && p.spendStam(18 * p.stamMul.sprint)) { const l = Math.hypot(mx, mz), dx = l > 0.1 ? mx / l : Math.sin(p.face), dz = l > 0.1 ? mz / l : Math.cos(p.face); p.dash(dx, dz, 4.2, 0.24); p.invuln = Math.max(p.invuln, 0.32); this.dodgeT = 0.35; this.atkT = 0; this.aiming = false; this.fxAt("poof", p.pos, "smoke", 0.4); this.holdSprintT = 0; } }
+    this.dodgeT -= dt; if (I.sprintHold) { this.holdSprintT += dt; if (this.holdSprintT > 0.22) this.sprintLatch = true; }
+    const moving = Math.hypot(mx, mz) > 0.1; if (!moving || p.stamina <= 0 || this.atkT > 0) this.sprintLatch = false;
+    if (this.staggerT > 0) { this.staggerT -= dt; mx = mz = 0; }
+    const aimSlow = this.aiming ? 0.45 : 1; p.spdMul *= aimSlow;
+    p.update(dt, mx * aimSlow, mz * aimSlow, (this.sprintLatch || I.sprintHold) && !locked && !this.aiming, locked || this.staggerT > 0);
     if (p.landDamage) { const dd = m.st.hp * p.landDamage; p.landDamage = 0; m.hp -= dd; this.num(p.pos, Math.round(dd) + "", "#ff6a6a", false); if (m.hp <= 0) this.memberDown(); }
     // timers
     this.switchCd -= dt; this.burstLock -= dt; this.eclipse = Math.max(0, this.eclipse - dt); this.buffAtk = Math.max(0, this.buffAtk - dt);
     if (this.shieldT > 0) { this.shieldT -= dt; if (this.shieldT <= 0) this.shield = 0; }
     this.partyDmgT = Math.max(0, this.partyDmgT - dt);
-    const pp = (c: string) => this.members.reduce((a, x) => a + x.passive(c), 0);
+    const pp = (c: string) => this.members.reduce((a, x) => Math.max(a, x.passive(c)), 0); // 同じ効果は重ならない
     p.stamMul.sprint = Math.max(0.3, 1 - pp("stam")); p.stamMul.climb = Math.max(0.3, 1 - pp("climb")); p.stamMul.glide = Math.max(0.3, 1 - pp("glide")); p.stamMul.swim = Math.max(0.3, 1 - pp("swim"));
-    p.jumpMul = 1 + m.passive("jump"); p.spdMul = 1 + (m.spdT > 0 ? m.passive("spdE") : 0) + (this.evMove || 0);
+    p.jumpMul = 1; p.spdMul = 1 + (this.teamMoveT > this.now ? 0.15 : 0) + (this.evMove || 0);
     for (const x of this.members) { x.critT = Math.max(0, x.critT - dt); x.leapT = Math.max(0, x.leapT - dt); x.stanceT = Math.max(0, x.stanceT - dt); x.spdT = Math.max(0, x.spdT - dt); x.healCd -= dt; if (x.charges > x.maxCharges) x.charges = x.maxCharges; if (x.cdE > 0) { x.cdE -= dt; if (x.cdE <= 0) { x.cdE = 0; x.charges = Math.min(x.maxCharges, x.charges + 1); if (x.charges < x.maxCharges) x.cdE = x.eCdFull; } } else if (x.charges < x.maxCharges) x.cdE = x.eCdFull; if (x.infuse) { x.infuse.t -= dt; if (x.infuse.t <= 0) x.infuse = null; } }
     for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); t.f(); } }
     // actions
@@ -506,12 +587,18 @@ export class Game {
         if (p.mode === "air" || p.mode === "glide") { if (p.pos.y - p.groundAt(p.pos.x, p.pos.z) > 1.2) p.mode = "plunge"; }
         else if (p.mode === "ground") { if (this.atkT > 0.08) this.atkQueued = true; else this.doAttack(false); }
       }
-      if (I.atkHold) { I.atkHold = false; if (p.mode === "ground" && this.atkT <= 0.1) { const t = NA[m.def.weapon]; if (p.spendStam(m.aimN > 0 ? 0 : t.caSt)) { this.combo = 0; this.doAttack(true); } } }
-      if (I.eTap || I.eHold) { const h = I.eHold; I.eTap = I.eHold = false; this.tryE(h); }
+      if (I.atkHold) { I.atkHold = false; if (p.mode === "ground" && this.atkT <= 0.1 && this.staggerT <= 0) { if (m.def.weapon === "bow") { this.aiming = true; this.aimT = 0; } else if (p.spendStam(m.def.weapon === "catalyst" ? 50 : 20)) { this.combo = 0; this.atkT = 0.55; this.atkFrameT = 0.55; KIT.chargedAttack(this, m); } } }
+      if (I.atkRelease) { I.atkRelease = false; if (this.aiming) { this.aiming = false; this.atkT = 0.3; this.atkFrameT = 0.3; KIT.aimedShot(this, m, this.aimT); } }
+      if (this.aiming) { this.aimT += dt; if (!I.atkHeld && this.aimT > 0.1) { this.aiming = false; KIT.aimedShot(this, m, this.aimT); } }
+      if (I.eTap || I.eHold) { const h = I.eHold; I.eTap = I.eHold = false; this.tryE(h ? "hold" : "tap"); }
+      if (I.gadget) { I.gadget = false; if (this.training) { for (const x of this.members) x.energy = x.maxEnergy; this.label(p.pos, "元素エネルギー満タン！", "#ffd84a", true); } }
       if (I.qTap) { I.qTap = false; this.tryQ(); }
     }
     if (this.atkT > 0) { this.atkT -= dt; if (this.atkT <= 0 && this.atkQueued) { this.atkQueued = false; this.doAttack(false); } }
     this.atkFrameT -= dt; this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;
+    KIT.updateKits(this, dt); this.updateParts(dt);
+    for (const x of this.members) if (x.st2.regenUntil > this.now && !x.dead && x === this.cur) x.hp = Math.min(x.st.hp, x.hp + x.st.hp * 0.02 * dt);
+    if (this.training && this.training.mode === "enemy" && this.arena && ![...this.enemies.values()].some((e) => e.alive) && !this.trainRespawn) { this.trainRespawn = true; this.later(2, () => { this.trainRespawn = false; if (this.arena && this.training) { this.arena.wave = -1; this.nextWave(); } }); }
     // projectiles
     for (let i = this.projs.length - 1; i >= 0; i--) {
       const pr = this.projs[i] as any; pr.life -= dt;
@@ -522,7 +609,7 @@ export class Game {
         if (!e.alive || pr.hitIds.has(e.id)) continue;
         const ey = e.pos.y + (e.body === "wisp" ? 1.3 * e.def.scale : 0.7 * e.def.scale);
         if (dist2(e.pos.x, e.pos.z, pr.pos.x, pr.pos.z) < (pr.r + e.radius) ** 2 && Math.abs(ey - pr.pos.y) < 1.4 * e.def.scale + pr.r) {
-          pr.hitIds.add(e.id); this.sendHit(e, { ...pr.hit, crit: Math.random() < pr.hit.cr }); this.fxAt("hit-spark", pr.pos, pr.hit.el, 0.8); pr.onHit?.();
+          pr.hitIds.add(e.id); this.sendHit(e, { ...pr.hit, crit: this.rollCrit(e, pr.hit) }); this.fxAt("hit-spark", pr.pos, pr.hit.el, 0.8); pr.onHit?.();
           if (pr.aoe) this.hitCircle(pr.pos, pr.aoe, { ...pr.hit, mv: pr.hit.mv * 0.5 });
           if (!pr.pierce) { done = true; break; }
         }
@@ -558,12 +645,11 @@ export class Game {
     this.saveT -= dt; if (this.saveT <= 0) { this.saveT = 8; if (!this.arena) S.pos = { x: p.pos.x, y: p.pos.y, z: p.pos.z }; markDirty(); persist(); }
     this.render(dt);
   }
-  doAttack(charged: boolean) {
-    const m = this.cur, t = NA[m.def.weapon];
-    const step = charged ? 0 : this.combo % t.mv.length;
-    this.atkT = charged ? 0.55 : t.dur[step]; this.atkFrameT = this.atkT; this.comboT = this.atkT + 0.6;
-    if (!charged) this.combo++;
-    normalAttack(this, m, step, charged);
+  holdSprintT = 0; trainRespawn = false;
+  doAttack(_charged: boolean) {
+    const m = this.cur, n = KIT.naCount(m), step = this.combo % n, dur = KIT.NA_DUR[m.def.weapon] || KIT.NA_DUR.sword;
+    this.atkT = dur[step] || 0.35; this.atkFrameT = this.atkT; this.comboT = this.atkT + 0.6; this.combo++;
+    KIT.normalAttack(this, m, step);
   }
   render(dt: number) {
     const p = this.player, tint = this.gfx.tint;
@@ -576,7 +662,8 @@ export class Game {
     cam.lookAt(this.camT);
     // sprites
     let af = -1;
-    if (this.atkFrameT > 0) { const m = this.cur, k = 1 - this.atkFrameT / Math.max(0.01, this.atkT || 0.4); af = m.def.weapon === "catalyst" || this.burstLock > 0 ? FR.cast[0] : FR.atk[Math.min(2, Math.floor(k * 3))]; }
+    if (this.aiming) af = FR.atk[0];
+    else if (this.atkFrameT > 0) { const m = this.cur, k = 1 - this.atkFrameT / Math.max(0.01, this.atkT || 0.4); af = m.def.weapon === "catalyst" || this.burstLock > 0 ? FR.cast[0] : FR.atk[Math.min(2, Math.floor(k * 3))]; }
     if (p.mode === "plunge") af = FR.atk[1];
     p.render(dt, this.camYaw, tint, af);
     this.lastFrame = af >= 0 ? af : (p.bb.tex.offset.x * p.bb.W) / FW;

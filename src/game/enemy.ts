@@ -15,6 +15,7 @@ export class Enemy {
   frozen = 0; slow = 0; slowT = 0; resdown = 0; resT = 0; dots: { dmg: number; t: number; tick: number; src: string; el: string }[] = [];
   state: "idle" | "chase" | "wind" | "recover" | "dead" | "return" = "idle"; stateT = 0; atkCd = 1.5; target: THREE.Vector3 | null = null; targetPid = 0;
   bb: Billboard; body: string; animT = Math.random() * 3; pending: any = null; camp?: string; bossId?: string; arena = false; deadT = 0; groundFn: (x: number, z: number) => number = heightAt;
+  quickT = 0; physDown = 0; physT = 0; defDown = 0; defT = 0; cond = 0; condT = 0; resEl: Record<string, { v: number; t: number }> = {}; lastHit: { src: string; cat: string; tag?: string } | null = null;
   hurtFlash = 0; radius: number; remote = false; netT = 0; netPos = new THREE.Vector3(); moveTo = new THREE.Vector3(); moves = 0;
   constructor(public scene: THREE.Scene, defId: string, lvl: number, x: number, z: number, idOverride?: number) {
     this.id = idOverride ?? NEXT_ID++; if (idOverride && idOverride >= NEXT_ID) NEXT_ID = idOverride + 1;

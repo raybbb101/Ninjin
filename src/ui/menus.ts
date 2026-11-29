@@ -1,15 +1,16 @@
-import type { Game } from "../game/game";
 import { h, $, clear, stars, RCOL } from "./dom";
 import { S, has, addItem, useItem, markDirty, persist, allChars, weaponOf, relicByUid, ownerOfWeapon, ownerOfRelic, exportSave, importSave, resetSave, newWeapon, addChar } from "../game/state";
 import { CHARS, charById, WEAPON_TYPE_NAME, ROLE_NAME } from "../data/characters";
 import { weaponById, WEAPONS } from "../data/weapons";
 import { ITEMS, itemById } from "../data/items";
 import { SLOTS, SLOT_NAME, STAT_NAME, FLAT, SETS, setById } from "../data/relics";
-import { EL_INFO, REACTIONS, RESONANCE } from "../data/elements";
+import { EL_INFO, REACT_LIST, RESONANCE } from "../data/elements";
+import { rowVal, applyMcGender, type NumRow } from "../data/characters";
+import { tog, WEAPONS_DISABLED } from "../game/state";
+import { Game } from "../game/game";
 import { statsOf, ASC_CAP, weaponAtk, weaponSub, relicMain, relicMaxLvl, partyResonance, setCounts, weaponMaxAsc } from "../game/stats";
 import * as P from "../game/progression";
 import { wish, BANNER_INFO, beg, gsel, charsOfEl, ELS_WITH_5, FIVE_WEAPONS, SHOP, shopLeft, buy, BEGINNER_MAX, BEGINNER_POOL, type BannerId, type Pull } from "../game/gacha";
-import { consDesc } from "../data/cons";
 import { MAILS } from "../data/mail";
 import { CARDS } from "../data/cards";
 import { charBase } from "../game/stats";
@@ -33,11 +34,12 @@ export class Menus {
     bus.on("statue", (id: string) => this.statue(id));
     bus.on("domain", (id: string) => this.domain(id));
     bus.on("tower", () => this.tower());
+    bus.on("trainingMenu", () => this.training());
     bus.on("school", () => this.school());
     bus.on("eventMenu", () => this.eventMenu());
     bus.on("cardPick", (cb: () => void) => this.cardPick(cb));
     bus.on("evFloor", (f: number, loot: string[], last: boolean) => this.evFloor(f, loot, last));
-    bus.on("trialWin", (t: any, first: boolean) => setTimeout(() => this.panel("試練クリア！", h("div", {}, h("p", {}, `「${t.name}」をマスターした！`), h("p", { class: "gdesc" }, REACTIONS[t.key].desc), first ? h("div", { class: "loot" }, h("div", {}, "星晶 ×60"), h("div", {}, "冒険家の手記 ×2")) : h("small", {}, "（報酬は初回のみ）"), h("div", { class: "btns" }, h("button", { class: "primary", onclick: () => { this.close(); this.g.leaveArena(true); this.school(); } }, "学び舎にもどる")))), 600));
+    bus.on("trialWin", (t: any, first: boolean) => setTimeout(() => this.panel("試練クリア！", h("div", {}, h("p", {}, `「${t.name}」をマスターした！`), h("p", { class: "gdesc" }, REACT_LIST.find((x) => x.id === t.key)?.desc || ""), first ? h("div", { class: "loot" }, h("div", {}, "星晶 ×60"), h("div", {}, "冒険家の手記 ×2")) : h("small", {}, "（報酬は初回のみ）"), h("div", { class: "btns" }, h("button", { class: "primary", onclick: () => { this.close(); this.g.leaveArena(true); this.school(); } }, "学び舎にもどる")))), 600));
     bus.on("arenaWin", (a: any) => this.arenaWin(a));
     bus.on("questDone", (q: any, r: any) => this.banner(`${q.chapter}「${q.title}」完了！`, r.char ? `${charById(r.char).name} が仲間になった！` : "報酬を受け取った"));
     bus.on("chars", () => this.onChange?.()); bus.on("items", () => this.onChange?.());
@@ -51,14 +53,14 @@ export class Menus {
   }
   open(name: string, arg?: any) {
     if (this.g.dialogOpen) return;
-    const f: any = { school: () => this.school(), event: () => this.eventMenu(), mail: () => this.mail(), main: () => this.main(), chars: () => this.chars(arg), party: () => this.partyMenu(), gacha: () => this.gacha(), bag: () => this.bag(), quest: () => this.quests(), map: () => this.map(), coop: () => this.coop(), settings: () => this.settings(), shop: () => this.shop() }[name];
+    const f: any = { training: () => this.training(), school: () => this.school(), event: () => this.eventMenu(), mail: () => this.mail(), main: () => this.main(), chars: () => this.chars(arg), party: () => this.partyMenu(), gacha: () => this.gacha(), bag: () => this.bag(), quest: () => this.quests(), map: () => this.map(), coop: () => this.coop(), settings: () => this.settings(), shop: () => this.shop() }[name];
     f?.();
   }
   // ---------------- main ----------------
   main() {
     const g = h("div", { class: "grid" });
     const add = (k: string, ic: string, label: string) => g.append(h("div", { class: "gi", onclick: () => this.open(k) }, h("b", {}, ic), h("span", {}, label)));
-    add("chars", "☺", "キャラクター"); add("party", "◎", "編成"); add("gacha", "✦", "祈願"); add("bag", "▣", "バッグ"); add("quest", "!", "任務・依頼"); add("map", "◈", "マップ"); add("coop", "⇄", "マルチプレイ"); add("mail", "✉", "メール"); add("school", "❂", "元素の学び舎"); add("event", "✺", "星海の螺旋"); add("settings", "⚙", "設定");
+    add("chars", "☺", "キャラクター"); add("party", "◎", "編成"); add("gacha", "✦", "祈願"); add("bag", "▣", "バッグ"); add("quest", "!", "任務・依頼"); add("map", "◈", "マップ"); add("coop", "⇄", "マルチプレイ"); add("mail", "✉", "メール"); add("training", "⚔", "訓練場"); add("school", "❂", "元素の学び舎"); add("event", "✺", "星海の螺旋"); add("settings", "⚙", "設定");
     const need = P.arExpNeed(S.ar);
     this.panel("メニュー", h("div", {}, h("div", { class: "arbox" }, h("div", {}, `冒険ランク ${S.ar}　世界ランク ${P.worldLevel()}`), h("div", { class: "bar" }, h("i", { style: `width:${(S.arExp / need) * 100}%` })), h("small", {}, `${fmt(S.arExp)} / ${fmt(need)}　・　プレイ時間 ${Math.floor(S.stats.play / 3600)}時間${Math.floor((S.stats.play % 3600) / 60)}分`)), g));
   }
@@ -85,7 +87,7 @@ export class Menus {
     const costEl = (c: P.Cost) => h("div", { class: "cost" }, ...Object.entries(c).map(([k, v]) => h("span", { class: has(k) >= v ? "" : "lack" }, `${itemName(k)} ${fmt(has(k))}/${fmt(v)}`)));
     if (this.tab === "info") {
       box.append(row("HP上限", fmt(st.hp)), row("攻撃力", fmt(st.atk)), row("防御力", fmt(st.def)), row("元素熟知", fmt(st.em)), row("会心率", pct(st.cr)), row("会心ダメージ", pct(st.cd)), row("元素チャージ効率", pct(st.er)), row(EL_INFO[d.el].name + "元素ダメージ", pct(st.dmg[d.el])), st.heal ? row("回復効果", pct(st.heal)) : null);
-      box.append(h("h3", {}, `タイプ：${ROLE_NAME[d.role]}`), ...d.passives.map((p) => h("div", { class: "tal" }, h("div", { class: "tn" }, `固有天賦「${p.name}」`), h("small", {}, p.desc))), h("p", { class: "bio" }, d.bio));
+      box.append(h("p", { class: "bio" }, d.bio));
     } else if (this.tab === "level") {
       const cap = ASC_CAP[cs.asc];
       box.append(h("div", { class: "big" }, `Lv. ${cs.lvl} / ${cap}`));
@@ -96,6 +98,8 @@ export class Menus {
         box.append(r, h("small", {}, "※ 経験値1000ごとにコイン200を使います"));
       } else if (cs.asc < 6) { const c = P.ascCost(cs); box.append(h("div", {}, "突破に必要な素材"), costEl(c), h("button", { class: "primary", disabled: !P.canPay(c), onclick: () => { if (P.ascend(cs)) bus.emit("toast", "突破成功！"); re(); } }, "突破する")); }
       else box.append(h("div", {}, "最大レベルに到達！"));
+    } else if (this.tab === "weapon" && WEAPONS_DISABLED) {
+      box.append(h("p", { class: "bio" }, "武器はしばらくお休み中です。新しいキャラクターがそろったら、武器も新しくなって装備できるようになるよ。"), h("small", {}, "（今はそのかわりに、キャラクターの攻撃力が少し高めになっています）"));
     } else if (this.tab === "weapon") {
       const w = weaponOf(cs), wd = weaponById(w.id);
       box.append(this.weaponCard(w), h("div", { class: "btns" }, h("button", { onclick: () => this.pickWeapon(id, re) }, "武器を替える"), h("button", { onclick: () => this.weaponUpgrade(w.uid, re) }, "強化する")));
@@ -106,14 +110,22 @@ export class Menus {
       box.append(grid);
       const cnt = setCounts(cs); for (const [k, n] of Object.entries(cnt)) if (n >= 2) { const sd = setById(k); box.append(h("div", { class: "setb" }, `${sd.name}　2セット：${sd.d2}`, n >= 4 ? h("div", {}, `4セット：${sd.d4}`) : null)); }
     } else if (this.tab === "talent") {
-      const names = ["通常攻撃", d.skill.name + "（E）", d.burst.name + "（Q）"], desc = ["連続攻撃。長押しで重撃、空中で押すと落下攻撃。", d.skill.desc + ` クールタイム${d.skill.cd}秒。`, d.burst.desc + ` 必要エネルギー${d.burst.cost}。`];
-      [0, 1, 2].forEach((i) => {
-        const l = cs.tal[i], c = l < 10 ? P.talentCost(cs, i) : null, req = P.talentReqAsc(l + 1);
-        box.append(h("div", { class: "tal" }, h("div", { class: "tn" }, `${names[i]}　Lv.${l}${(i === 1 && cs.cons >= 3) || (i === 2 && cs.cons >= 5) ? "+3" : ""}`), h("small", {}, desc[i]), c ? h("div", {}, cs.asc < req ? h("small", { class: "lack" }, `突破${req}段階目が必要`) : costEl(c), h("button", { disabled: cs.asc < req || !P.canPay(c), onclick: () => { P.upTalent(cs, i); re(); } }, "レベルアップ")) : h("small", {}, "最大レベル")));
+      const T = tog(id), tl = [cs.tal[0], cs.tal[1], cs.tal[2]], eff = this.g.members.find((m) => m.id === id)?.tal || tl;
+      const parts: ["na" | "skill" | "burst", string, string, NumRow[]][] = [["na", `通常攻撃「${d.na.name}」`, d.na.desc, d.na.rows], ["skill", `スキル「${d.skill.name}」`, d.skill.desc, d.skill.rows], ["burst", `奥義「${d.burst.name}」`, d.burst.desc, d.burst.rows]];
+      parts.forEach(([k, title, desc, rows], i) => {
+        const l = tl[i], c = l < 10 ? P.talentCost(cs, i) : null, req = P.talentReqAsc(l + 1), plus = eff[i] - l;
+        const numBox = h("div", { class: "nums", style: "display:none" }, ...rows.map((r) => { const v = rowVal(r, eff[i]); return h("div", { class: "row" }, h("span", {}, r.label), h("b", {}, this.fmtRow(r, v))); }));
+        box.append(h("div", { class: "tal" }, h("div", { class: "tn" }, `${title}　Lv.${l}${plus > 0 ? `+${plus}` : ""}`), h("small", { class: "desc" }, ...desc.split("\n").flatMap((t2, j) => (j ? [h("br"), t2] : [t2]))),
+          h("div", { class: "btns" }, h("button", { class: "sub", onclick: () => { numBox.style.display = numBox.style.display === "none" ? "block" : "none"; } }, "数値を見る")), numBox,
+          c ? h("div", {}, cs.asc < req ? h("small", { class: "lack" }, `突破${req}段階目が必要`) : costEl(c), h("button", { disabled: cs.asc < req || !P.canPay(c), onclick: () => { P.upTalent(cs, i); re(); } }, "レベルアップ")) : h("small", {}, "最大レベル")));
+        void k;
       });
+      box.append(h("h3", {}, "固有天賦"), h("small", { class: "gdesc" }, "【期間限定開放】今だけ、すべての固有天賦を自由にON/OFFできます。"));
+      d.passives.forEach((p, i) => box.append(h("div", { class: "tal tog" + (T.p[i] ? " on" : "") }, h("div", { class: "tn" }, `固有天賦「${p.name}」`, h("button", { class: "sub sw", onclick: () => { T.p[i] = !T.p[i]; markDirty(); bus.emit("chars"); re(); } }, T.p[i] ? "ON" : "OFF")), h("small", {}, p.desc))));
     } else if (this.tab === "cons") {
-      for (let i = 0; i < 6; i++) { const c = consDesc(id, i); box.append(h("div", { class: "cons" + (cs.cons > i ? " on" : "") }, h("b", {}, `第${i + 1}重「${c.name}」`), h("div", {}, c.desc))); }
-      box.append(h("small", {}, "同じキャラクターを祈願で引くと覚醒が進みます。"));
+      const T = tog(id);
+      box.append(h("small", { class: "gdesc" }, "【期間限定開放】今だけ、すべての覚醒を自由にON/OFFできます。"));
+      d.awaken.forEach((a2, i) => box.append(h("div", { class: "cons tog" + (T.c[i] ? " on" : "") }, h("b", {}, `第${i + 1}重「${a2.name}」`), h("button", { class: "sub sw", onclick: () => { T.c[i] = !T.c[i]; markDirty(); bus.emit("chars"); re(); } }, T.c[i] ? "ON" : "OFF"), h("div", {}, a2.desc))));
     }
     return box;
   }
@@ -191,6 +203,7 @@ export class Menus {
       for (const [b, nm] of [...(B.done ? [] : [["beginner", "はじめての願い"]]), ["char", "キャラ祈願"], ["weapon", "武器祈願"], ["shop", "交換所"]] as [string, string][]) tabs.append(h("div", { class: "tab" + (this.gTab === b ? " on" : ""), onclick: () => { this.gTab = b as any; render(); } }, nm));
       body.append(tabs);
       if ((this.gTab as string) === "shop") { body.append(this.exchange(render)); return; }
+      if (this.gTab === "char" && !ELS_WITH_5().length || this.gTab === "weapon" && WEAPONS_DISABLED || this.gTab === "beginner" && !BEGINNER_POOL().length) { body.append(h("div", { class: "feat", style: "--c:#9ab8ff" }, h("div", {}, h("div", { class: "fname" }, "ただいま準備中"), h("p", { class: "bio" }, this.gTab === "weapon" ? "武器はしばらくお休み中です。新しい武器ができたら、武器祈願も再開するよ。" : "キャラクターをリニューアル中です。新しいキャラクターが祈願に登場するまで、もう少し待ってね。星晶や願い札はそのまま取っておけるよ。")))); return; }
       const info = BANNER_INFO[this.gTab], tk = info.ticket;
       let feat: HTMLElement;
       if (this.gTab === "beginner") {
@@ -259,18 +272,28 @@ export class Menus {
     body.append(h("button", { onclick: () => this.gacha() }, "もどる"));
     this.panel(BANNER_INFO[b].name + "：詳細", body, "wide");
   }
+  fmtRow(r: NumRow, v: number | number[]) {
+    const f = (x: number) => r.unit === "atk" ? `${(x * 100).toFixed(1)}%` : r.unit === "hp" ? `HP上限の${(x * 100).toFixed(1)}%` : r.unit === "s" ? `${x}秒` : r.unit === "pct" ? `${(x * 100).toFixed(1)}%` : `${x}`;
+    return Array.isArray(v) ? v.map(f).join(" + ") : f(v);
+  }
   charInfo(id: string, back?: () => void) {
     const d = charById(id), b90 = charBase(d, 90, 6), body = h("div", { class: "cinfo" });
     const art = fullBody(d.look, d.weapon, 4, d.id); art.className = "fullart";
-    body.append(h("div", { class: "chead" }, art, h("div", {}, h("div", { class: "cname" }, d.name, h("small", { style: `color:${RCOL[d.rarity]}` }, " " + stars(d.rarity))), h("div", { class: "ctitle" }, d.title), h("div", { class: "ctags" }, h("span", { class: "eltag", style: `background:${EL_INFO[d.el].color}` }, EL_INFO[d.el].name), h("span", {}, WEAPON_TYPE_NAME[d.weapon]), null), h("p", { class: "bio" }, d.bio))));
-    body.append(h("h3", {}, "Lv.90のステータス（武器・遺紋なし）"), h("div", { class: "ctab" }, ...[["HP", fmt(b90.hp)], ["攻撃力", fmt(b90.atk)], ["防御力", fmt(b90.def)], ["突破ボーナス", `${STAT_NAME[d.asc.k] || d.asc.k} +${FLAT.has(d.asc.k) ? d.asc.v : pct(d.asc.v)}`]].map(([k, v]) => h("div", { class: "row" }, h("span", {}, k), h("b", {}, v)))));
-    body.append(h("h3", {}, `タイプ：${ROLE_NAME[d.role]}`), ...d.passives.map((p) => h("div", { class: "tal" }, h("div", { class: "tn" }, `固有天賦「${p.name}」`), h("small", {}, p.desc))));
-    body.append(h("h3", {}, "天賦"), h("div", { class: "tal" }, h("div", { class: "tn" }, "通常攻撃"), h("small", {}, WEAPON_TYPE_NAME[d.weapon] + "の連続攻撃。長押しで重撃、空中で落下攻撃。")), h("div", { class: "tal" }, h("div", { class: "tn" }, `元素スキル「${d.skill.name}」`), h("small", {}, `${d.skill.desc}（クールタイム${d.skill.cd}秒）`)), h("div", { class: "tal" }, h("div", { class: "tn" }, `元素爆発「${d.burst.name}」`), h("small", {}, `${d.burst.desc}（元素エネルギー${d.burst.cost}）`)));
-    body.append(h("h3", {}, "覚醒"));
-    const have = S.chars[id]?.cons ?? -1;
-    for (let i = 0; i < 6; i++) { const c = consDesc(id, i); body.append(h("div", { class: "cons" + (have > i ? " on" : "") }, h("b", {}, `第${i + 1}重「${c.name}」`), h("div", {}, c.desc))); }
+    body.append(h("div", { class: "chead" }, art, h("div", {}, h("div", { class: "cname" }, d.name, h("small", { style: `color:${RCOL[d.rarity]}` }, " " + stars(d.rarity))), h("div", { class: "ctitle" }, d.title), h("div", { class: "ctags" }, h("span", { class: "eltag", style: `background:${EL_INFO[d.el].color}` }, EL_INFO[d.el].name), h("span", {}, WEAPON_TYPE_NAME[d.weapon])), h("p", { class: "bio" }, d.bio))));
+    body.append(h("h3", {}, "Lv.90のステータス"), h("div", { class: "ctab" }, ...[["HP", fmt(b90.hp)], ["攻撃力", fmt(b90.atk)], ["防御力", fmt(b90.def)], ["突破ボーナス", `${STAT_NAME[d.asc.k] || d.asc.k} +${FLAT.has(d.asc.k) ? d.asc.v : pct(d.asc.v)}`]].map(([k, v]) => h("div", { class: "row" }, h("span", {}, k), h("b", {}, v)))));
+    const tl = (t: string, ds: string) => h("div", { class: "tal" }, h("div", { class: "tn" }, t), h("small", {}, ...ds.split("\n").flatMap((x, j) => (j ? [h("br"), x] : [x]))));
+    body.append(h("h3", {}, "天賦"), tl(`通常攻撃「${d.na.name}」`, d.na.desc), tl(`スキル「${d.skill.name}」`, d.skill.desc), tl(`奥義「${d.burst.name}」`, d.burst.desc), ...d.passives.map((p) => tl(`固有天賦「${p.name}」`, p.desc)));
+    body.append(h("h3", {}, "覚醒"), ...d.awaken.map((a2, i) => h("div", { class: "cons on" }, h("b", {}, `第${i + 1}重「${a2.name}」`), h("div", {}, a2.desc))));
     if (back) body.append(h("button", { onclick: back }, "もどる"));
     this.panel(d.name + "の詳細", body, "wide");
+  }
+  genderPick(done: (g: "m" | "f") => void) {
+    const ov = h("div", { class: "cardov" });
+    const pick = (g: "m" | "f") => { if (!confirm(`${g === "m" ? "カナタ（男の子）" : "ハルカ（女の子）"}でいい？ あとから変えることはできないよ。`)) return; ov.remove(); done(g); };
+    applyMcGender("m"); const am = fullBody(charById("mc").look, "sword", 3, "mc_m"); applyMcGender("f"); const af = fullBody(charById("mc").look, "sword", 3, "mc_f");
+    ov.append(h("div", { class: "ct" }, "旅人の姿を選んでね"), h("small", { class: "picked" }, "性別だけが違い、能力やスキルは同じです。選んだあとは変えられません。"),
+      h("div", { class: "cards" }, h("div", { class: "card", onclick: () => pick("m") }, am, h("div", { class: "cn" }, "カナタ"), h("small", {}, "男の子")), h("div", { class: "card", onclick: () => pick("f") }, af, h("div", { class: "cn" }, "ハルカ"), h("small", {}, "女の子"))));
+    this.ui.append(ov);
   }
   mail() {
     const body = h("div", { class: "mail" }); this.panel("メール", body, "wide");
@@ -278,7 +301,7 @@ export class Menus {
       clear(body);
       for (const m of MAILS) {
         const got = S.mail[m.id] === 2;
-        body.append(h("div", { class: "mitem" + (got ? " got" : "") }, h("div", { class: "mh" }, h("b", {}, m.title), h("small", {}, `${m.from}　${m.date}`)), h("p", {}, ...m.body.split("\n").flatMap((l, i) => (i ? [h("br"), l] : [l]))), h("div", { class: "cost" }, ...Object.entries(m.items).map(([k, v]) => h("span", {}, `${itemName(k)} ×${fmt(v)}`))), h("button", { class: got ? "" : "primary", disabled: got, onclick: () => { for (const [k, v] of Object.entries(m.items)) addItem(k, v); S.mail[m.id] = 2; markDirty(); persist(true); bus.emit("toast", "受け取りました！"); render(); } }, got ? "受け取り済み" : "受け取る")));
+        body.append(h("div", { class: "mitem" + (got ? " got" : "") }, h("div", { class: "mh" }, h("b", {}, m.title), h("small", {}, `${m.from}　${m.date}`)), h("p", {}, ...m.body.split("\n").flatMap((l, i) => (i ? [h("br"), l] : [l]))), h("div", { class: "cost" }, ...Object.entries(m.items).map(([k, v]) => h("span", {}, k.startsWith("char:") ? `キャラクター「${k === "char:mc" ? "旅人" : charById(k.slice(5))?.name}」` : `${itemName(k)} ×${fmt(v)}`))), h("button", { class: got ? "" : "primary", disabled: got, onclick: () => { const give = () => { for (const [k, v] of Object.entries(m.items)) { if (k.startsWith("char:")) addChar(k.slice(5)); else addItem(k, v); } S.mail[m.id] = 2; markDirty(); persist(true); bus.emit("toast", "受け取りました！"); render(); }; if (m.items["char:mc"] && !S.flags.mcGender) this.genderPick((gd) => { S.flags.mcGender = gd; applyMcGender(gd); give(); }); else give(); } }, got ? "受け取り済み" : "受け取る")));
       }
     };
     this.onChange = render; render();
@@ -440,7 +463,7 @@ export class Menus {
     body.append(h("p", {}, "星の塔：強い敵を制限時間内に倒そう。早く倒すほど星がもらえます（星1つにつき星晶100、初回のみ）。"));
     for (let f = 1; f <= 12; f++) {
       const best = S.tower["f" + f] || 0, unlocked = f === 1 || (S.tower["f" + (f - 1)] || 0) > 0, elvl = 15 + f * 6;
-      body.append(h("div", { class: "daily" }, h("span", {}, `第${f}層`), h("small", {}, `Lv.${elvl}　${"★".repeat(best)}${"☆".repeat(3 - best)}`), h("button", { disabled: !unlocked, onclick: () => { this.close(); const r = new Rng(f * 131); const pool = ["bandit", "archer", "shaman", "golem", "puff_fire", "puff_water", "puff_volt", "puff_frost", "wisp_star", "wisp_shadow"]; const waves = [Array.from({ length: 3 + (f >> 2) }, () => r.pick(pool)), f % 4 === 0 ? [["boss_puff", "boss_golem", "boss_wisp", "boss_knight"][(f / 4 - 1) % 4]] : Array.from({ length: 3 + (f >> 2) }, () => r.pick(pool))]; this.g.enterArena("tower", "f" + f, f, waves, elvl, 180); } }, "挑戦")));
+      body.append(h("div", { class: "daily" }, h("span", {}, `第${f}層`), h("small", {}, `Lv.${elvl}　${"★".repeat(best)}${"☆".repeat(3 - best)}`), h("button", { disabled: !unlocked, onclick: () => { this.close(); const r = new Rng(f * 131); const pool = ["bandit", "archer", "shaman", "golem", "puff_fire", "puff_water", "puff_volt", "puff_frost", "wisp_grass", "wisp_wind"]; const waves = [Array.from({ length: 3 + (f >> 2) }, () => r.pick(pool)), f % 4 === 0 ? [["boss_puff", "boss_golem", "boss_wisp", "boss_knight"][(f / 4 - 1) % 4]] : Array.from({ length: 3 + (f >> 2) }, () => r.pick(pool))]; this.g.enterArena("tower", "f" + f, f, waves, elvl, 180); } }, "挑戦")));
     }
     this.panel("星の塔", body);
   }
@@ -465,20 +488,31 @@ export class Menus {
   school() {
     const body = h("div", { class: "school" }), done = (S.flags.trials ||= {});
     body.append(h("h3", {}, "元素反応ってなに？"),
-      h("p", { class: "bio" }, "敵に元素がついている状態（頭の上にマークが出る）で、ちがう元素の攻撃を当てると「元素反応」が起きるよ。反応ごとに、大ダメージ・敵を凍らせる・回復・シールド・敵を吸い寄せるなど、特別な効果があるんだ。"),
-      h("p", { class: "bio" }, "やり方：①1人目で敵に元素をつける → ②キャラを交代する → ③ちがう元素で攻撃！ 焔・潮・雷・霜・星・影の6元素で、全部で15種類の反応があるよ。"),
-      h("p", { class: "gdesc" }, `試練をクリアすると星晶60がもらえるよ（初回のみ）。クリア：${Object.keys(done).length} / ${Object.keys(REACTIONS).length}`));
+      h("p", { class: "bio" }, "敵に元素がついている状態（頭の上にマークが出る）で、ちがう元素の攻撃を当てると「元素反応」が起きるよ。反応ごとに、大ダメージ・敵を凍らせる・シールド・敵を吸い寄せるなど、特別な効果があるんだ。"),
+      h("p", { class: "bio" }, "元素は「焔・潮・閃・霜・嵐・磐・翠」の7つ。嵐と磐は敵に残らず、ほかの元素と反応する専門だよ。"),
+      h("p", { class: "gdesc" }, `試練のかかしには、はじめから元素がついているよ。もう1つの元素で攻撃して反応を3回起こそう！ 初回クリアで星晶60。クリア：${Object.keys(done).length} / ${REACT_LIST.length}`));
     const list = h("div", { class: "trials" });
-    for (const [k, r] of Object.entries(REACTIONS)) {
-      const [a, b] = k.split("+");
-      list.append(h("div", { class: "trial" + (done[k] ? " done" : ""), style: `--c:${r.color}`, onclick: () => this.trialIntro(k) }, h("div", { class: "tr-el" }, h("span", { style: `background:${(EL_INFO as any)[a].color}` }, (EL_INFO as any)[a].name), "＋", h("span", { style: `background:${(EL_INFO as any)[b].color}` }, (EL_INFO as any)[b].name)), h("b", {}, r.name), h("small", {}, r.desc), done[k] ? h("i", {}, "✓ クリア") : null));
+    for (const r of REACT_LIST) {
+      const ok = !!Game.trialChar(r.trial!.use as string);
+      list.append(h("div", { class: "trial" + (done[r.id] ? " done" : "") + (ok ? "" : " locked"), style: `--c:${r.color}`, onclick: () => (ok ? this.trialIntro(r.id) : bus.emit("toast", "この反応を起こせるキャラクターが登場したら挑戦できるよ")) }, h("div", { class: "tr-el" }, r.els), h("b", {}, r.name), h("small", {}, r.desc), done[r.id] ? h("i", {}, "✓ クリア") : ok ? null : h("i", { class: "lk" }, "🔒 準備中")));
     }
     body.append(list); this.panel("元素の学び舎", body, "wide");
   }
   trialIntro(k: string) {
-    const r = REACTIONS[k], [a, b] = k.split("+"), A = (EL_INFO as any)[a].name, B = (EL_INFO as any)[b].name;
-    const kindText: Record<string, string> = { amp: "その一撃のダメージが何倍にもなる「増幅」タイプ。強い攻撃で起こすとお得！", aoe: "爆発して周りの敵にもダメージを与える「範囲」タイプ。敵が集まっているときに強い！", dot: "時間をかけてダメージを与え続ける「継続」タイプ。", freeze: "敵を凍らせて動けなくする「拘束」タイプ。その間は攻撃し放題！", slow: "敵を弱らせる「弱体」タイプ。攻撃力と速さが下がる。", heal: "チーム全員を回復する「回復」タイプ。", shield: "自分にシールドを張る「防御」タイプ。", pull: "周りの敵を1か所に吸い寄せる「集敵」タイプ。範囲攻撃と相性ばつぐん！", resdown: "敵の耐性を下げてダメージを通りやすくする「弱体」タイプ。", buff: "大ダメージに加えて、しばらく会心率が上がる「強化」タイプ。", chain: "近くの敵に次々とダメージが飛ぶ「連鎖」タイプ。", energy: "爆発に加えてチーム全員の元素エネルギーを回復する「エネルギー」タイプ。" };
-    this.dialog([["先生のアオバ", `今日は「${r.name}」を学ぼう！ ${A}元素と${B}元素を組み合わせると起きる反応だよ。`], ["先生のアオバ", `効果：${r.desc}。${kindText[r.kind] || ""}`], ["先生のアオバ", `${A}元素のキャラで敵（かかし）に元素をつけて、${B}元素のキャラに交代して攻撃してみて。逆の順番でもOK！ 3回起こせたらクリアだよ。キャラは試練用に貸してあげるね。`]], () => this.g.startTrial(k));
+    const r = REACT_LIST.find((x) => x.id === k)!, tr = r.trial!, A = (EL_INFO as any)[tr.aura].name, c = Game.trialChar(tr.use as string)!;
+    const how = tr.use === "frozen" ? `${c.name}の霜元素で潮のかかしを凍らせて、そのまま落下攻撃で砕いてみて！` : tr.use === "seed" ? `種を作ってから、焔か閃で攻撃してみて。` : `かかしには${A}元素がついているよ。${c.name}の${(EL_INFO as any)[c.el].name}元素で攻撃してみて！`;
+    this.dialog([["先生のアオバ", `今日は「${r.name}」（${r.els}）を学ぼう！`], ["先生のアオバ", `効果：${r.desc}`], ["先生のアオバ", `${how} 3回起こせたらクリアだよ。キャラは試練用に貸してあげるね。`]], () => this.g.startTrial(k));
+  }
+  training() {
+    const body = h("div", {}), en = [["bandit", "山賊"], ["guard", "山賊の盾兵"], ["golem", "岩兵"], ["puff_water", "潮ぷるん"], ["puff_fire", "焔ぷるん"], ["wisp_frost", "霜の精霊"], ["mage_volt", "閃の術士"], ["boss_golem", "岩鎧の巨人（ボス）"]];
+    let sel = "bandit", lv = 50;
+    const lvBox = h("div", { class: "seg" }), enBox = h("div", { class: "begsel" });
+    const draw = () => { clear(lvBox); clear(enBox); for (const l of [10, 30, 50, 70, 90]) lvBox.append(h("button", { class: lv === l ? "on" : "", onclick: () => { lv = l; draw(); } }, `Lv.${l}`)); for (const [id, nm] of en) enBox.append(h("div", { class: "bs" + (sel === id ? " on" : ""), onclick: () => { sel = id; draw(); } }, h("span", {}, nm))); };
+    draw();
+    body.append(h("p", { class: "bio" }, "【期間限定】中に入ると、チームのキャラクター全員がレベル90・天賦レベル10になるよ。「道具」ボタンで元素エネルギーがすぐ満タンになる。外に出ると元にもどるよ。"),
+      h("div", { class: "btns" }, h("button", { class: "primary", onclick: () => { this.close(); this.g.startTraining("dummy"); } }, "かかしで練習"), h("button", { onclick: () => { this.close(); this.g.startTraining("none"); } }, "何もなし")),
+      h("h3", {}, "敵を出して戦う"), enBox, lvBox, h("button", { class: "primary", onclick: () => { this.close(); this.g.startTraining("enemy", sel, lv); } }, "この敵と戦う"));
+    this.panel("訓練場", body);
   }
   eventMenu() {
     const g = this.g, wk = g.weekSeed(), st = S.flags.ev && S.flags.ev.week === wk ? S.flags.ev.cleared : {};

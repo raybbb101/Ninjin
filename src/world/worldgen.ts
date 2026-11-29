@@ -88,8 +88,8 @@ export function initWorld() {
     return true;
   };
   const rand = (minH?: number, maxS?: number, clear?: number) => { for (let i = 0; i < 300; i++) { const x = R.range(-HALF + 50, HALF - 50), z = R.range(-HALF + 50, HALF - 50); if (ok(x, z, minH, maxS, clear)) return { x, z }; } return null; };
-  const ELS: El[] = ["fire", "water", "volt", "frost", "star", "shadow"];
-  const REG_EL: Record<Region, El[]> = { plains: ["water", "fire", "volt", "star"], canyon: ["fire", "volt", "star"], peaks: ["frost", "water", "shadow"], spire: ["shadow", "star", "volt"], forest: ["water", "star", "volt", "fire"] };
+  const ELS: El[] = ["fire", "water", "volt", "frost", "wind", "rock", "grass"];
+  const REG_EL: Record<Region, El[]> = { plains: ["water", "fire", "volt", "grass"], canyon: ["fire", "volt", "rock"], peaks: ["frost", "water", "wind"], spire: ["wind", "rock", "volt"], forest: ["water", "grass", "volt", "fire"] };
   for (let i = 0; i < 56; i++) {
     const p = rand(3, 0.2, 34); if (!p) continue;
     const reg = regionAt(p.x, p.z), els = REG_EL[reg], E = () => R.pick(els);

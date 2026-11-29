@@ -13,6 +13,17 @@ import { bus } from "./core/events";
 import { EL_INFO } from "./data/elements";
 import { h } from "./ui/dom";
 import { initSfx } from "./ui/sfx";
+import { applyMcGender, charById } from "./data/characters";
+import { fullBody } from "./gfx/charsprite";
+// はじめての起動：旅人の姿を選ぶ（メール「旅のはじまり」の受け取り）
+function pickGender(): Promise<void> {
+  return new Promise((res) => {
+    const ov = h("div", { class: "cardov", style: "z-index:60" });
+    const mk = (g: "m" | "f", nm: string, sub: string) => { applyMcGender(g); const art = fullBody(charById("mc").look, "sword", 3, "mc_" + g); return h("div", { class: "card", onclick: () => { if (!confirm(`${nm}（${sub}）でいい？ あとから変えることはできないよ。`)) return; S.flags.mcGender = g; applyMcGender(g); addChar("mc"); S.mail["mc_gift"] = 2; markDirty(); persist(true); ov.remove(); res(); } }, art, h("div", { class: "cn" }, nm), h("small", {}, sub)); };
+    ov.append(h("div", { class: "ct" }, "七彩の旅人の姿を選んでね"), h("small", { class: "picked" }, "性別だけが違い、能力やスキルは同じです。選んだあとは変えられません。"), h("div", { class: "cards" }, mk("m", "カナタ", "男の子"), mk("f", "ハルカ", "女の子")));
+    document.body.append(ov);
+  });
+}
 
 const boot = document.getElementById("boot")!, bar = boot.querySelector(".bar i") as HTMLElement, msg = boot.querySelector(".msg")!;
 const step = (k: number, t: string) => { bar.style.width = k * 100 + "%"; msg.textContent = t; return new Promise((r) => setTimeout(r, 16)); };
@@ -21,6 +32,10 @@ async function start() {
   (window as any).NINJIN_BOOTED = true;
   await step(0.1, "セーブデータを読み込み中…");
   const had = loadSave(); ensureDaily();
+  // v0.5：キャラクター全面リニューアル（古いキャラは削除）
+  if (!S.flags.v05) { S.chars = {}; S.party = []; S.flags.trials = {}; S.flags.tog = {}; S.flags.v05 = 1; S.flags.renewal = 1; markDirty(); persist(true); }
+  if (S.flags.mcGender) applyMcGender(S.flags.mcGender);
+  if (!Object.keys(S.chars).length) await pickGender();
   await step(0.3, "エフェクトを読み込み中…");
   await loadSheets("./fx/");
   await step(0.6, "世界を作っています…");

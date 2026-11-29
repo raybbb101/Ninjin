@@ -140,7 +140,15 @@ h3 { color: var(--gold); font-size: 15px; margin: 14px 0 6px; } .daily { display
 .cardov { position: fixed; inset: 0; z-index: 35; background: rgba(8,6,20,.82); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 12px; } .cardov .ct { color: var(--gold); font-size: 18px; font-weight: bold; }
 .cards { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; } .card { width: min(30vw, 170px); min-height: 170px; padding: 12px; border-radius: 14px; background: linear-gradient(180deg, #3a2a6a, #1a1430); border: 2px solid var(--gold); display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; animation: pop .3s; } .card b { font-size: 36px; color: var(--gold); } .card .cn { font-weight: bold; font-size: 16px; } .card small { color: var(--sub); font-size: 12px; } .picked { color: var(--sub); max-width: 90vw; text-align: center; }
 @media (max-height: 500px) { .card { min-height: 130px; padding: 8px; } .card b { font-size: 26px; } }
-.objective { position: absolute; left: 50%; top: calc(54px + var(--st)); transform: translateX(-50%); background: rgba(20,18,36,.7); border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; font-size: 13px; pointer-events: none !important; display: none; }
+.objective { position: absolute; left: 50%; top: calc(54px + var(--st)); transform: translateX(-50%); background: rgba(20,18,36,.7); border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; font-size: 13px; display: none; white-space: nowrap; } .objective button { margin: 0 0 0 8px; padding: 2px 10px; }
 
 .elrow { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 6px; } .elchip { padding: 2px 12px; border-radius: 999px; background: rgba(0,0,0,.3); border: 2px solid var(--c); font-weight: bold; color: var(--c); } .elchip.on { background: var(--c); color: #1a1424; }
 .wpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; margin-top: 6px; } .wp { display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 8px; background: rgba(0,0,0,.25); border: 2px solid transparent; font-size: 11px; } .wp.on { border-color: var(--gold); background: rgba(240,213,138,.25); } .wp canvas { width: 28px; height: 28px; image-rendering: pixelated; flex-shrink: 0; }
+
+.b-gadget { right: calc(250px + var(--sr)); bottom: calc(22px + var(--sb)); width: 50px; height: 50px; font-size: 13px; border-color: #ffd84a; display: none; }
+
+.tog { position: relative; } .tog .sw { position: absolute; right: 6px; top: 4px; min-width: 46px; } .tog.on .sw { background: var(--gold); color: #3a2a10; } .cons.tog { padding-right: 64px; } .tal.tog .tn { padding-right: 60px; }
+.trial.locked { opacity: .45; } .trial .lk { color: var(--sub) !important; }
+.nums { background: rgba(0,0,0,.25); border-radius: 8px; padding: 4px 8px; margin: 4px 0; } .nums .row { font-size: 12px; padding: 3px 2px; }
+.tal .desc { line-height: 1.6; }
+.card canvas { width: 96px; image-rendering: pixelated; }

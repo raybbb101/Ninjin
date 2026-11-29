@@ -1,5 +1,9 @@
 export interface Mail { id: string; from: string; title: string; body: string; items: Record<string, number>; date: string }
 export const MAILS: Mail[] = [
+  { id: "mc_gift", from: "NINJIN運営", date: "2026/11/29", title: "旅のはじまり", items: { "char:mc": 1 },
+    body: "ヨスガ諸島へようこそ！\n\nあなたの旅の主人公「七彩の旅人」を贈ります。\n受け取るときに、旅人の姿（男の子／女の子）を選んでね。性別だけが違い、能力は同じです。選んだあとは変えられません。" },
+  { id: "friends_gift", from: "NINJIN運営", date: "2026/11/29", title: "旅の仲間たち", items: { "char:hinata": 1, "char:ren": 1, "char:shion": 1 },
+    body: "旅の仲間を3人贈ります！\n\n・ヒナタ（★4・焔・弓）元気な見習い騎士\n・レン（★4・霜・片手剣）霜夜の策士\n・シオン（★4・閃・法器）紫苑の魔女\n\n「訓練場」ではレベル90・天賦Lv10で技を試せるよ（期間限定）。" },
   { id: "apology_renewal", from: "NINJIN運営", date: "2026/11/27", title: "再リニューアルのお知らせとお詫び", items: { gem: 80000 },
     body: "いつもNINJINを遊んでくれてありがとう！\n\nNINJINは、これからもう一度大きなリニューアルを予定しています。\nご迷惑をおかけしてごめんなさい。\n\nお詫びとして、祈願500回分の星晶を贈ります。\nこれからもよろしくね！" },
   { id: "update_v04", from: "NINJIN運営", date: "2026/11/26", title: "大型アップデートのお知らせとプレゼント", items: { gem: 16000 },

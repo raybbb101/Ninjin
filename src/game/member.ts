@@ -2,7 +2,7 @@ import { charById, type CharDef } from "../data/characters";
 import { S, type CharState } from "./state";
 import { statsOf, computeStats, talentLevels, talentMult, type Stats } from "./stats";
 import type { El } from "../data/elements";
-import { consVal } from "../data/cons";
+import { tog } from "./state";
 
 export class Member {
   def: CharDef; st!: Stats; hp = 1; energy = 0; cdE = 0; infuse: { el: El; t: number; bonus: number } | null = null; dead = false; tal = [1, 1, 1]; charges = 1; critT = 0; naCount = 0; healCd = 0;
@@ -14,10 +14,15 @@ export class Member {
     this.st = this.ocs ? computeStats(this.ocs, this.ow, [], this.party) : statsOf(this.id, this.party); this.tal = talentLevels(this.cs);
     this.hp = full ? this.st.hp : Math.max(this.dead ? 0 : 1, ratio * this.st.hp);
   }
-  cv(code: string) { return consVal(this.id, this.cs.cons, code); }
-  get maxCharges() { return 1 + this.cv("echarge"); }
-  get eCdFull() { return this.def.skill.cd * (1 - this.st.cdr) * (1 - this.cv("ecd")); }
-  passive(code: string) { let t = 0; for (const p of this.def.passives) if (p.code === code) t += p.v; return t; }
+  cv(_code: string) { return 0; }
+  pOn(i: number) { return !!tog(this.id).p[i] && i < this.def.passives.length; }
+  cOn(i: number) { return !!tog(this.id).c[i - 1]; }
+  get maxCharges() { return this.id === "hinata" && this.cOn(4) ? 2 : 1; }
+  eCd(hold = false) { let cd = this.def.skill.cd; if (this.id === "mc" && hold) cd = 8; if (this.id === "shion" && hold) cd = 16; if (this.id === "hinata" && this.cOn(4)) cd *= 0.8; return cd * (1 - this.st.cdr); }
+  get eCdFull() { return this.eCd(false); }
+  passive(code: string) { let t = 0; this.def.passives.forEach((p, i) => { if (p.code === code && this.pOn(i)) t = Math.max(t, p.v || 0); }); return t; }
+  // 戦闘中の状態
+  st2: Record<string, any> = {};
   mult(i: number) { return talentMult(this.tal[i]); }
   get maxEnergy() { return this.def.burst.cost; }
 }

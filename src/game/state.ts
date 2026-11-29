@@ -24,6 +24,7 @@ export let S: Save;
 export const uid = () => ++S.seq;
 export function newWeapon(id: string, lvl = 1): WeaponInst { const asc = lvl >= 80 ? 6 : lvl >= 70 ? 5 : lvl >= 60 ? 4 : lvl >= 50 ? 3 : lvl >= 40 ? 2 : lvl >= 20 ? 1 : 0; const w = { uid: uid(), id, lvl, exp: 0, asc, ref: 1 }; S.weapons.push(w); return w; }
 export function addChar(id: string): { isNew: boolean; cons: number } {
+  if (!CHARS.some((c) => c.id === id)) return { isNew: false, cons: -1 };
   const ex = S.chars[id];
   if (ex) { const before = ex.cons; if (ex.cons < 6) ex.cons++; bus.emit("chars"); return { isNew: false, cons: before < 6 ? ex.cons : -1 }; }
   const def = charById(id);
@@ -73,6 +74,9 @@ export function persist(force = false) {
 export function exportSave() { return btoa(unescape(encodeURIComponent(JSON.stringify(S)))); }
 export function importSave(code: string) { const d = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (!d || !d.chars) throw new Error("bad"); localStorage.setItem(KEY, JSON.stringify(d)); }
 export function resetSave() { localStorage.removeItem(KEY); }
+// 期間限定開放：固有天賦・覚醒をキャラ画面で自由にON/OFFできる
+export function tog(id: string): { p: boolean[]; c: boolean[] } { const T = (S.flags.tog ||= {}); return (T[id] ||= { p: [true, true, true, true], c: [false, false, false, false, false, false] }); }
+export const WEAPONS_DISABLED = true;
 export const weaponOf = (c: CharState) => S.weapons.find((w) => w.uid === c.weapon)!;
 export const relicByUid = (u?: number) => (u ? S.relics.find((r) => r.uid === u) : undefined);
 export const ownerOfWeapon = (u: number) => Object.values(S.chars).find((c) => c.weapon === u);

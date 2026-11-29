@@ -3,7 +3,7 @@ import { weaponById, type WeaponDef } from "../data/weapons";
 import { MAIN_MAX, SETS, SLOTS } from "../data/relics";
 import { RESONANCE, type El, type DmgEl } from "../data/elements";
 import type { CharState, WeaponInst, RelicInst } from "./state";
-import { S, relicByUid } from "./state";
+import { S, relicByUid, tog, WEAPONS_DISABLED } from "./state";
 
 // イベント中だけ有効な追加ステータス（星海の螺旋のカードなど）
 export const EXTRA: Record<string, number> = {};
@@ -23,7 +23,10 @@ export function weaponSub(w: WeaponDef, lvl: number) { return w.sub ? w.sub.v * 
 export function relicMain(r: RelicInst) { const rm = r.rarity >= 5 ? 1 : r.rarity === 4 ? 0.8 : r.rarity === 3 ? 0.6 : 0.45; const maxL = relicMaxLvl(r.rarity); return MAIN_MAX[r.main] * rm * (0.15 + 0.85 * (r.lvl / maxL)); }
 export const relicMaxLvl = (rar: number) => (rar >= 5 ? 20 : rar === 4 ? 16 : rar === 3 ? 12 : 8);
 export const talentMult = (lvl: number) => 1 + (lvl - 1) * 0.1;
-export function talentLevels(c: CharState) { return [c.tal[0], c.tal[1] + (c.cons >= 3 ? 3 : 0), c.tal[2] + (c.cons >= 5 ? 3 : 0)]; }
+export function talentLevels(c: CharState) {
+  const d = charById(c.id), t = tog(c.id), sk = (t.c[2] && d.c3 === "skill" ? 3 : 0) + (t.c[4] && d.c5 === "skill" ? 3 : 0), bu = (t.c[2] && d.c3 === "burst" ? 3 : 0) + (t.c[4] && d.c5 === "burst" ? 3 : 0);
+  return [c.tal[0], c.tal[1] + sk, c.tal[2] + bu];
+}
 export function partyResonance(party: string[]): El[] {
   const cnt: Record<string, number> = {};
   for (const id of party) { const e = charById(id).el; cnt[e] = (cnt[e] || 0) + 1; }
@@ -40,7 +43,8 @@ export function computeStats(c: CharState, w: WeaponInst | undefined, relics: (R
   const A = (k: string, v: number) => (add[k] = (add[k] || 0) + v);
   A(def.asc.k, def.asc.v * ASC_STAT[c.asc]);
   let wAtk = 0;
-  if (w) {
+  if (WEAPONS_DISABLED) wAtk = 42 * (1 + (c.lvl - 1) * 0.11) + 42 * W_ASC[c.asc]; // 武器のかわりの攻撃力
+  else if (w) {
     const wd = weaponById(w.id); wAtk = weaponAtk(wd, w.lvl, w.asc);
     if (wd.sub) A(wd.sub.k, weaponSub(wd, w.lvl));
     if (wd.eff) for (const k in wd.eff) A(k, wd.eff[k] * (1 + 0.25 * (w.ref - 1)));
@@ -51,22 +55,21 @@ export function computeStats(c: CharState, w: WeaponInst | undefined, relics: (R
     cnt[r.set] = (cnt[r.set] || 0) + 1;
   }
   for (const s of SETS) { if ((cnt[s.id] || 0) >= 2) for (const k in s.b2) A(k, s.b2[k]); if ((cnt[s.id] || 0) >= 4) for (const k in s.b4) A(k, s.b4[k]); }
-  for (const p of def.passives || []) if (PASSIVE_KEY[p.code]) A(PASSIVE_KEY[p.code], p.v);
-  for (const id of party) for (const p of charById(id).passives || []) if (p.code === "teamDmg") A("all", p.v);
+  const T = tog(c.id); def.awaken.forEach((a, i) => { if (T.c[i] && a.stat) for (const k in a.stat) A(k, a.stat[k]); });
   for (const k in EXTRA) A(k, EXTRA[k]);
   let cdr = 0;
   for (const e of partyResonance(party)) {
-    if (e === "fire") A("atkP", 0.25); if (e === "water") { A("hpP", 0.25); A("heal", 0.15); } if (e === "volt") A("er", 0.3);
-    if (e === "frost") A("cr", 0.15); if (e === "star") cdr += 0.15; if (e === "shadow") A("all", 0.15);
+    if (e === "fire") A("atkP", 0.25); if (e === "water") A("hpP", 0.25); if (e === "volt") A("er", 0.2);
+    if (e === "frost") A("frostCr", 0.15); if (e === "wind") cdr += 0.05; if (e === "rock") A("all", 0.1); if (e === "grass") A("em", 50);
   }
   const baseAtk = b.atk + wAtk;
   const dmg: Record<string, number> = {};
-  for (const k of ["fire", "water", "volt", "frost", "star", "shadow", "phys"]) dmg[k] = (add[k] || 0) + (k !== "phys" ? add.el || 0 : 0) + (add.all || 0);
-  for (const k of ["na", "ca", "skill", "burst", "react", "plunge", "summon", "caCr"]) dmg[k] = add[k] || 0;
+  for (const k of ["fire", "water", "volt", "frost", "wind", "rock", "grass", "phys"]) dmg[k] = (add[k] || 0) + (k !== "phys" ? add.el || 0 : 0) + (add.all || 0);
+  for (const k of ["na", "ca", "skill", "burst", "react", "plunge", "summon", "caCr", "frostCr"]) dmg[k] = add[k] || 0;
   return {
     hp: b.hp * (1 + (add.hpP || 0)) + (add.hp || 0), atk: baseAtk * (1 + (add.atkP || 0)) + (add.atk || 0), def: b.def * (1 + (add.defP || 0)) + (add.def || 0),
     em: add.em || 0, cr: 0.05 + (add.cr || 0), cd: 0.5 + (add.cd || 0), er: 1 + (add.er || 0), heal: add.heal || 0, dmg, baseAtk, cdr,
   };
 }
 export function statsOf(id: string, party?: string[]) { const c = S.chars[id]; return computeStats(c, S.weapons.find((w) => w.uid === c.weapon), SLOTS.map((s) => relicByUid(c.relics[s])), party); }
-export const ELEMENT_KEYS: DmgEl[] = ["fire", "water", "volt", "frost", "star", "shadow", "phys"];
+export const ELEMENT_KEYS: DmgEl[] = ["fire", "water", "volt", "frost", "wind", "rock", "grass", "phys"];

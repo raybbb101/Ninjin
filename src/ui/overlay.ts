@@ -31,6 +31,7 @@ export class Overlay {
       c.font = `bold ${Math.round((n.big ? 22 : 16) * k)}px sans-serif`; c.lineWidth = 4; c.strokeStyle = "rgba(20,10,30,.85)"; c.strokeText(n.text, s.x, s.y); c.fillStyle = n.color; c.fillText(n.text, s.x, s.y);
     }
     c.globalAlpha = 1;
+    if (g.aiming) { let best: any = null, bd = 900; for (const e of g.enemies.values()) { if (!e.alive) continue; const d = e.pos.distanceToSquared(g.player.pos); if (d < bd) { bd = d; best = e; } } if (best) { const s = this.proj(best.pos.x, best.pos.y + 1, best.pos.z); const full = g.aimT >= 1.5; c.strokeStyle = full ? "#ffd84a" : "#ffffff"; c.lineWidth = 2; c.beginPath(); c.arc(s.x, s.y, 14 - Math.min(1, g.aimT / 1.5) * 6, 0, 7); c.stroke(); c.beginPath(); c.moveTo(s.x - 20, s.y); c.lineTo(s.x - 10, s.y); c.moveTo(s.x + 10, s.y); c.lineTo(s.x + 20, s.y); c.moveTo(s.x, s.y - 20); c.lineTo(s.x, s.y - 10); c.moveTo(s.x, s.y + 10); c.lineTo(s.x, s.y + 20); c.stroke(); } }
     // stamina wheel
     const p = g.player; if (p.stamina < p.stamMax - 0.5) {
       const s = this.proj(p.pos.x, p.pos.y + 1.2, p.pos.z), k = p.stamina / p.stamMax;

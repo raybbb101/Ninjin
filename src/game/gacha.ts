@@ -7,10 +7,10 @@ import { bus } from "../core/events";
 // v0.4：限定・恒常の区別なし。キャラ祈願（元素ごと・★5指定）と武器祈願（★5指定）と、はじめての願い。
 export type BannerId = "beginner" | "char" | "weapon";
 export const BEGINNER_MAX = 50;
-export const BEGINNER_POOL = () => CHARS.filter((c) => c.rarity === 5 && !c.starter).map((c) => c.id);
-export const FIVE_CHARS = () => CHARS.filter((c) => c.rarity === 5 && !c.starter);
+export const BEGINNER_POOL = () => CHARS.filter((c) => c.rarity === 5 && !c.dist).map((c) => c.id);
+export const FIVE_CHARS = () => CHARS.filter((c) => c.rarity === 5 && !c.dist);
 export const FIVE_WEAPONS = () => WEAPONS.filter((w) => w.rarity === 5);
-export const charsOfEl = (el: El, r: number) => CHARS.filter((c) => c.el === el && c.rarity === r && !c.starter);
+export const charsOfEl = (el: El, r: number) => CHARS.filter((c) => c.el === el && c.rarity === r && !c.dist);
 export const ELS_WITH_5 = () => ELS.filter((e) => charsOfEl(e, 5).length > 0);
 export function beg() { const G: any = S.gacha; G.beg ||= { sel: "", n: 0, done: false }; return G.beg as { sel: string; n: number; done: boolean }; }
 export interface GSel { el: El; target: Partial<Record<El, string>>; weapon: string; fate: number; month: string; sandBought: number }

@@ -160,7 +160,7 @@ export class WorldView {
         const body = new THREE.Mesh(new THREE.BoxGeometry(8, 4.5, 6), wallM("#e8f0e0")); body.position.y = 2.25; g.add(body);
         const rg = new THREE.CylinderGeometry(0.01, 6.2, 3, 4, 1); rg.rotateY(Math.PI / 4); rg.scale(1, 1, 0.75);
         const roof = new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ map: texOf(roofTex("#3a9a6a")) })); roof.position.y = 6; g.add(roof);
-        ["fire", "water", "volt", "frost", "star", "shadow"].forEach((el, i) => { const o = new THREE.Mesh(new THREE.OctahedronGeometry(0.35), new THREE.MeshBasicMaterial({ color: (EL_INFO as any)[el].color })); o.position.set(-3 + i * 1.2, 5, 3.2); g.add(o); });
+        ["fire", "water", "volt", "frost", "wind", "rock", "grass"].forEach((el, i) => { const o = new THREE.Mesh(new THREE.OctahedronGeometry(0.35), new THREE.MeshBasicMaterial({ color: (EL_INFO as any)[el].color })); o.position.set(-3.6 + i * 1.2, 5, 3.2); g.add(o); });
         g.position.set(p.x, y - 0.2, p.z); o = g; addCollider({ x: p.x, z: p.z, r: 4.2 });
       } else if (p.type === "event") {
         const g = new THREE.Group();
