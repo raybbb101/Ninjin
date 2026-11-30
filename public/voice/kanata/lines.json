@@ -1,0 +1,31 @@
+{
+  "character": "kanata",
+  "voice": { "name": "Takayuki Ito – Clear Deep Voice Actor", "voice_id": "ScPQKLRUjviCkw0qP47u", "model": "eleven_v4" },
+  "note": "Each line has two takes (_a / _b). Pick one per line, or keep both and play one at random.",
+  "lines": [
+    { "id": "kanata_atk_01",     "scene": "attack",       "text": "はっ！",                     "prompt": "[focused] [quickly] [sharp exhale] はっ！" },
+    { "id": "kanata_atk_02",     "scene": "attack",       "text": "せいっ！",                   "prompt": "[quickly] [effort] [forceful] せいっ！" },
+    { "id": "kanata_atk_03",     "scene": "attack",       "text": "ふっ！",                     "prompt": "[calm] [quickly] [short exhale] ふっ！" },
+    { "id": "kanata_heavy_01",   "scene": "heavy",        "text": "これで…どうだ！",            "prompt": "[straining] [slowly] これで… [quickly] [shouting] [powerful] どうだ！" },
+    { "id": "kanata_heavy_02",   "scene": "heavy",        "text": "はああっ！",                 "prompt": "[effort] [powerful] [shouting] はああっ！" },
+    { "id": "kanata_skill_01",   "scene": "skill",        "text": "風よ！",                     "prompt": "[confident] [quickly] [firm] 風よ！" },
+    { "id": "kanata_skill_02",   "scene": "skill",        "text": "吹き飛べ！",                 "prompt": "[forceful] [quickly] [shouting] 吹き飛べ！" },
+    { "id": "kanata_hold_01",    "scene": "skill_hold",   "text": "風よ、集え…！",              "prompt": "[focused] [quietly] [slowly] 風よ… 集え…！" },
+    { "id": "kanata_hold_02",    "scene": "skill_hold",   "text": "まだまだ…！",                "prompt": "[straining] [effort] [through gritted teeth] まだまだ…！" },
+    { "id": "kanata_release_01", "scene": "skill_release","text": "行けっ！",                   "prompt": "[quickly] [shouting] [powerful] 行けっ！" },
+    { "id": "kanata_burst_01",   "scene": "burst",        "text": "嵐よ、道を開け！",           "prompt": "[intense] [slowly] [low voice] 嵐よ… [quickly] [shouting] [powerful] 道を開け！" },
+    { "id": "kanata_burst_02",   "scene": "burst",        "text": "迅き風よ、すべてを巻き上げろ！", "prompt": "[intense] [slowly] [low voice] 迅き風よ… [quickly] [shouting] [powerful] すべてを巻き上げろ！" },
+    { "id": "kanata_burst_03",   "scene": "burst",        "text": "止められるものなら、止めてみろ！", "prompt": "[calm] [confident] [slowly] 止められるものなら… [intense] [shouting] 止めてみろ！" },
+    { "id": "kanata_dodge_01",   "scene": "dodge",        "text": "おっと！",                   "prompt": "[surprised] [quickly] おっと！" },
+    { "id": "kanata_dodge_02",   "scene": "dodge",        "text": "見えてるよ。",               "prompt": "[calm] [relaxed] [smugly] 見えてるよ。" },
+    { "id": "kanata_dodge_03",   "scene": "dodge",        "text": "おっと！見えてるよ。",       "prompt": "[surprised] [quickly] おっと！ [chuckles] [relaxed] [slowly] 見えてるよ。" },
+    { "id": "kanata_plunge_01",  "scene": "plunge",       "text": "上からだ！",                 "prompt": "[energetic] [quickly] [shouting] 上からだ！" },
+    { "id": "kanata_hurt_01",    "scene": "hurt_light",   "text": "くっ…",                      "prompt": "[pained] [through gritted teeth] くっ…" },
+    { "id": "kanata_hurt_02",    "scene": "hurt_light",   "text": "っつ！",                     "prompt": "[gasps] [pained] [quickly] っつ！" },
+    { "id": "kanata_hurtbig_01", "scene": "hurt_heavy",   "text": "ぐあっ…！",                  "prompt": "[in pain] [shouting] ぐあっ…！" },
+    { "id": "kanata_lowhp_01",   "scene": "low_hp",       "text": "まだ…倒れるわけには…！",     "prompt": "[breathless] [exhausted] [slowly] まだ… [determined] 倒れるわけには…！" },
+    { "id": "kanata_down_01",    "scene": "down",         "text": "ごめん…先に…行ってくれ…",    "prompt": "[weak] [trembling voice] [slowly] ごめん… 先に… 行ってくれ…" },
+    { "id": "kanata_switch_01",  "scene": "switch_in",    "text": "俺が行く！",                 "prompt": "[confident] [energetic] 俺が行く！" },
+    { "id": "kanata_switch_02",  "scene": "switch_in",    "text": "任せて。",                   "prompt": "[calm] [slowly] [warmly] [confident] 任せて。" }
+  ]
+}
