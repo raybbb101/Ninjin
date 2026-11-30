@@ -182,3 +182,7 @@ h3 { color: var(--gold); font-size: 15px; margin: 14px 0 6px; } .daily { display
 
 .gswap { display: flex; gap: 6px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
 .gswap button.on { background: #ffd84a; color: #241c34; }
+
+.begsel.four .bs.ban { opacity: .5; filter: grayscale(1); outline: 2px solid #e84a4a; }
+.begsel.four .bs .tagx { font-size: 10px; font-weight: bold; }
+.begsel.four .bs.on .tagx { color: #ffd84a; }

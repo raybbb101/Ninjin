@@ -81,7 +81,7 @@ export const WEAPONS_DISABLED = true;
 export const MODE = { training: false };
 // 固有天賦の解放：最後の生活系天賦（3つ目）は最初から。1つ目はLv40突破（突破2段階目）、2つ目はLv60突破（突破4段階目）
 export const PASSIVE_ASC = [2, 4, 0];
-export function passiveUnlocked(id: string, i: number, asc: number) { const n = charById(id).passives.length; if (i >= n) return false; if (n >= 3 && i === n - 1) return true; return asc >= PASSIVE_ASC[i]; }
+export function passiveUnlocked(id: string, i: number, asc: number) { const ps = charById(id).passives, n = ps.length; if (i >= n) return false; if (ps[i].unlock !== undefined) return asc >= ps[i].unlock!; if (n >= 3 && i === n - 1) return true; return asc >= PASSIVE_ASC[i]; }
 export function passOn(id: string, i: number, cs?: CharState) { if (MODE.training) return !!tog(id).p[i]; const c = cs || S.chars[id]; return !!c && passiveUnlocked(id, i, c.asc); }
 // 覚醒：ふだんは重ねた数だけ。★5の主人公だけは自由にON/OFFできる
 export const consFree = (id: string) => id === "mc";

@@ -249,7 +249,7 @@ export function update2(g: Game, dt: number) {
     const fast = m.id === "kyouka" && (m.st2.momentT || 0) > g.now;
     p.stamina -= 40 * dt * p.stamMul.sprint * (fast ? 0.8 : 1) * (KIT_HOOKS.caStam?.(m) ?? 1); p.stamRegenDelay = 1;
     if (sp.tick <= 0) { const ie = inf(g, m), rr = rng(g, m); sp.tick = fast ? 0.3 : 0.38; p.face += 2.2; g.fxAt("crescent", p.pos.clone().addScaledVector(fwd(g), 1.1).setY(p.pos.y + 0.3), ie, 1.2 * rr, Math.random() < 0.5); g.hitCircle(p.pos, 2.9 * rr, makeHit(g, m, tv(m, "na", "重撃の連続ダメージ"), ie, "ca", "spin", 0.5, { kb: 0.3 })); }
-    if (!g.input.atkHeld || p.stamina <= 0 || sp.t > 5 || g.cur !== m || p.mode !== "ground") spinEnd(g);
+    if (!g.input.atkHeld || p.stamina <= 0 || sp.t > (KIT_HOOKS.spinMax?.(m) ?? 5) || g.cur !== m || p.mode !== "ground") spinEnd(g);
   }
   // 構え（キョウカ）
   const G = S2.guard;

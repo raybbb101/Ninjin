@@ -47,7 +47,7 @@ export function igniteGrass(g: Game, x: number, z: number, gen = 0) {
 }
 // 元素がフィールドに当たったとき
 // 強い霜（ユキナ）：キャラの技が登録する
-export const WF = { strongFrost: (_g: Game, _h: any): number => 0 };
+export const WF = { strongFrost: (_g: Game, _h: any): number => 0, walkWater: false };
 export function worldElement(g: Game, pos: THREE.Vector3, el: string, r: number, h?: any) {
   if (el === "frost") { if (isWater(pos.x, pos.z)) { const t = h ? WF.strongFrost(g, h) : 0; freezeWater(g, pos.x, pos.z, t ? Math.min(2.6, Math.max(1.8, r)) : Math.min(2.2, Math.max(1.2, r)), t || 1); } }
   else if (el === "fire" && Math.random() < 0.6) igniteGrass(g, pos.x, pos.z);

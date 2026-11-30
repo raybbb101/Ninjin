@@ -10,7 +10,7 @@ import { tog, WEAPONS_DISABLED, MODE, passiveUnlocked, PASSIVE_ASC, consFree } f
 import { Game } from "../game/game";
 import { statsOf, ASC_CAP, weaponAtk, weaponSub, relicMain, relicMaxLvl, partyResonance, setCounts, weaponMaxAsc } from "../game/stats";
 import * as P from "../game/progression";
-import { wish, BANNER_INFO, beg, gsel, charsOfEl, ELS_WITH_5, FOUR_CHARS, FIVE_WEAPONS, SHOP, shopLeft, buy, BEGINNER_MAX, BEGINNER_POOL, type BannerId, type Pull } from "../game/gacha";
+import { wish, BANNER_INFO, beg, gsel, charsOfEl, ELS_WITH_5, FOUR_CHARS, FIVE_CHARS, FIVE_WEAPONS, SHOP, shopLeft, buy, BEGINNER_MAX, BEGINNER_POOL, type BannerId, type Pull } from "../game/gacha";
 import { MAILS } from "../data/mail";
 import { CARDS } from "../data/cards";
 import { charBase } from "../game/stats";
@@ -129,7 +129,7 @@ export class Menus {
       box.append(h("h3", {}, "固有天賦"), h("small", { class: "gdesc" }, TR ? "【訓練場】ここでは固有天賦を自由にON/OFFできます（訓練場を出ると元に戻ります）。" : "1つ目はLv40突破、2つ目はLv60突破で解放。生活系の天賦は最初から解放されています。"));
       d.passives.forEach((p, i) => {
         if (TR) { box.append(h("div", { class: "tal tog" + (T.p[i] ? " on" : "") }, h("div", { class: "tn" }, `固有天賦「${p.name}」`, h("button", { class: "sub sw", onclick: () => { T.p[i] = !T.p[i]; markDirty(); bus.emit("chars"); re(); } }, T.p[i] ? "ON" : "OFF")), h("small", {}, p.desc))); return; }
-        const un = passiveUnlocked(id, i, cs.asc), need = PASSIVE_ASC[i];
+        const un = passiveUnlocked(id, i, cs.asc), need = p.unlock ?? PASSIVE_ASC[i];
         box.append(h("div", { class: "tal" + (un ? "" : " locked") }, h("div", { class: "tn" }, `固有天賦「${p.name}」${un ? "" : `　🔒 ${need === 2 ? "Lv40" : "Lv60"}突破で解放`}`), h("small", {}, p.desc)));
       });
       box.append(h("h3", {}, "追加天賦"));
@@ -234,14 +234,12 @@ export class Menus {
         for (const c of FOUR_CHARS()) picks.append(h("div", { class: "bs", style: `--c:${EL_INFO[c.el].color}`, onclick: () => this.charInfo(c.id, () => this.gacha()) }, portrait(c.look, c.weapon, 2, c.id), h("span", {}, c.name), h("small", { class: "info" }, "詳細")));
         feat = h("div", { class: "feat", style: "--c:#c89aff" }, h("div", { style: "flex:1" }, h("div", { class: "fname" }, "★4キャラ祈願"), h("small", {}, "登場キャラクター（タップで詳細）"), picks, h("small", {}, "★5キャラはまだ登場していません。")));
       } else if (this.gTab === "char") {
-        const elRow = h("div", { class: "elrow" });
-        for (const e of ELS_WITH_5()) elRow.append(h("div", { class: "elchip" + (sel.el === e ? " on" : ""), style: `--c:${EL_INFO[e].color}`, onclick: () => { sel.el = e; markDirty(); render(); } }, EL_INFO[e].name));
-        const tgt = charById(sel.target[sel.el]!), picks = h("div", { class: "begsel" });
-        for (const c of charsOfEl(sel.el, 5)) picks.append(h("div", { class: "bs" + (c.id === tgt.id ? " on" : ""), style: `--c:${EL_INFO[c.el].color}`, onclick: () => { sel.target[sel.el] = c.id; markDirty(); render(); } }, portrait(c.look, c.weapon, 2, c.id), h("span", {}, c.name), h("small", { class: "info", onclick: (ev: Event) => { ev.stopPropagation(); this.charInfo(c.id, () => this.gacha()); } }, "詳細")));
-        const art = fullBody(tgt.look, tgt.weapon, 4, tgt.id);
+        const picks = h("div", { class: "begsel four" });
+        for (const c of FIVE_CHARS()) { const up = sel.five.includes(c.id), ban = sel.ban === c.id; picks.append(h("div", { class: "bs" + (up ? " on" : "") + (ban ? " ban" : ""), style: `--c:${EL_INFO[c.el].color}`, onclick: () => { if (up) { if (sel.five.length <= 1) { bus.emit("toast", "確率アップは最低1人です"); return; } sel.five = sel.five.filter((x) => x !== c.id); if (!sel.ban) sel.ban = c.id; } else if (ban) sel.ban = ""; else if (sel.five.length < 4) sel.five.push(c.id); else if (!sel.ban) sel.ban = c.id; else bus.emit("toast", "確率アップは4人まで、出さない★5は1人までです"); markDirty(); render(); } }, portrait(c.look, c.weapon, 2, c.id), h("span", {}, c.name), h("small", { class: "tagx" }, up ? "UP" : ban ? "出ない" : "—"))); }
+        const art = fullBody(charById(sel.five[0]).look, charById(sel.five[0]).weapon, 4, sel.five[0]);
         const fourRow = h("div", { class: "begsel four" });
         for (const c of FOUR_CHARS()) { const on = sel.four.includes(c.id); fourRow.append(h("div", { class: "bs" + (on ? " on" : ""), style: `--c:${EL_INFO[c.el].color}`, onclick: () => { if (on) sel.four = sel.four.filter((x) => x !== c.id); else if (sel.four.length < 4) sel.four.push(c.id); else bus.emit("toast", "確率アップは4人までです"); markDirty(); render(); } }, portrait(c.look, c.weapon, 2, c.id), h("span", {}, c.name))); }
-        feat = h("div", { class: "feat", style: `--c:${EL_INFO[sel.el].color}` }, art, h("div", { style: "flex:1;min-width:0" }, elRow, h("div", { class: "fname" }, `指定：${tgt.name}`), h("small", {}, S.gacha.g.char || charsOfEl(sel.el, 5).length < 2 ? (charsOfEl(sel.el, 5).length < 2 ? "いまの★5はこのキャラだけなので、★5は必ず指定キャラ！" : "次の★5は必ず指定キャラ！") : "★5が出たら50%で指定キャラ（すり抜けたら次は確定）"), picks, h("div", { class: "fname", style: "margin-top:6px;font-size:14px" }, `確率アップの★4（${sel.four.length}/4）`), h("small", {}, "タップで選ぶ。★4のうち50%は、選んだ4人のだれかになります。"), fourRow));
+        feat = h("div", { class: "feat", style: `--c:${EL_INFO[charById(sel.five[0]).el].color}` }, art, h("div", { style: "flex:1;min-width:0" }, h("div", { class: "fname" }, `確率アップの★5（${sel.five.length}/4）`), h("small", {}, "タップで「UP → 出ない → なし」の順に切り替え。確率アップは1〜4人、出ない★5は1人まで。"), h("small", {}, S.gacha.g.char ? "次の★5は必ず確率アップのキャラ！" : "★5が出たら50%で確率アップのキャラのだれか（すり抜けたら次は確定）"), picks, h("div", { class: "fname", style: "margin-top:6px;font-size:14px" }, `確率アップの★4（${sel.four.length}/4）`), h("small", {}, "タップで選ぶ。★4のうち50%は、選んだ4人のだれかになります。"), fourRow));
       } else {
         const tw = weaponById(sel.weapon), list = h("div", { class: "wpick" });
         for (const w of FIVE_WEAPONS()) { const ic = weaponIcon(w.type, RCOL[5], 1); list.append(h("div", { class: "wp" + (w.id === sel.weapon ? " on" : ""), onclick: () => { sel.weapon = w.id; sel.fate = sel.fate; markDirty(); render(); } }, ic, h("span", {}, w.name))); }
@@ -305,9 +303,9 @@ export class Menus {
   }
   gDetail(b: BannerId) {
     const sel = gsel(), body = h("div", { class: "gdetail" }), no5 = b === "char" && !ELS_WITH_5().length;
-    const rate = no5 ? ["★5：0.6%（74回目から上がり、90回目で必ず出る）", "※いまは★5キャラがいないので、★5の枠は★4キャラになります", "★4：5.1%（10回ごとに必ず1つ）", "★3：残り。武器がまだないため、自動で星砂15個（最大）に変わります"] : b === "weapon" ? ["★5：0.7%（63回目から上がり、80回目で必ず出る）", "★5のうち50%で指定武器。すり抜けるとすり抜けポイント+1、ポイント2の次の★5は必ず指定武器（最大2回まですり抜け）", "★4：6.0%（10回ごとに必ず1つ、★4武器）", "★3：残り（★3武器）"] : b === "beginner" ? ["★5：0.6%（30回目から上がり、50回目で必ず出る）", "★5は必ず自分で選んだキャラクター", "★4：5.1%（10回ごとに必ず1つ）", "★3：残り（★3武器）"] : ["★5：0.6%（74回目から上がり、90回目で必ず出る）", "★5のうち50%で指定キャラ。すり抜けたら次の★5は必ず指定キャラ", "★4：5.1%（10回ごとに必ず1つ。50%で、自分で選んだ確率アップの★4キャラ4人のだれか）", "★3：残り（★3武器）", "キャラ祈願ではキャラクターと★3武器だけが出る（★4・★5武器は出ない）"];
+    const rate = no5 ? ["★5：0.6%（74回目から上がり、90回目で必ず出る）", "※いまは★5キャラがいないので、★5の枠は★4キャラになります", "★4：5.1%（10回ごとに必ず1つ）", "★3：残り。武器がまだないため、自動で星砂15個（最大）に変わります"] : b === "weapon" ? ["★5：0.7%（63回目から上がり、80回目で必ず出る）", "★5のうち50%で指定武器。すり抜けるとすり抜けポイント+1、ポイント2の次の★5は必ず指定武器（最大2回まですり抜け）", "★4：6.0%（10回ごとに必ず1つ、★4武器）", "★3：残り（★3武器）"] : b === "beginner" ? ["★5：0.6%（30回目から上がり、50回目で必ず出る）", "★5は必ず自分で選んだキャラクター", "★4：5.1%（10回ごとに必ず1つ）", "★3：残り（★3武器）"] : ["★5：0.6%（74回目から上がり、90回目で必ず出る）", "★5のうち50%で、確率アップに選んだ★5（1〜4人）のだれか。すり抜けたら次の★5は必ず確率アップのキャラ。「出ない」に選んだ★5は出ない", "★4：5.1%（10回ごとに必ず1つ。50%で、自分で選んだ確率アップの★4キャラ4人のだれか）", "★3：残り（★3武器）", "キャラ祈願ではキャラクターと★3武器だけが出る（★4・★5武器は出ない）"];
     body.append(h("h3", {}, "確率"), ...rate.map((r) => h("div", { class: "rrow" }, r)), h("div", { class: "rrow" }, `いまの★5天井カウント：${S.gacha.p5[b] || 0}回`), h("div", { class: "rrow" }, "★5キャラはすべて恒常（いつでも引ける）です"));
-    const chars = b === "beginner" ? BEGINNER_POOL() : no5 ? FOUR_CHARS().map((c) => c.id) : b === "char" ? [...charsOfEl(sel.el, 5), ...charsOfEl(sel.el, 4)].map((c) => c.id) : [];
+    const chars = b === "beginner" ? BEGINNER_POOL() : no5 ? FOUR_CHARS().map((c) => c.id) : b === "char" ? [...FIVE_CHARS().filter((c) => c.id !== sel.ban), ...FOUR_CHARS()].map((c) => c.id) : [];
     if (chars.length) { body.append(h("h3", {}, "登場するキャラクター（タップで詳細）")); const g = h("div", { class: "plist" }); for (const id of chars) { const d = charById(id); g.append(h("div", { class: "ci", style: `--r:${RCOL[d.rarity]}`, onclick: () => this.charInfo(id, () => this.gDetail(b)) }, portrait(d.look, d.weapon, 2, d.id), h("span", {}, d.name), h("i", { style: `background:${EL_INFO[d.el].color}` }))); } body.append(g); }
     if (b === "weapon") { body.append(h("h3", {}, "★5武器")); for (const w of FIVE_WEAPONS()) body.append(this.weaponCard({ id: w.id, lvl: 90, asc: 6, ref: 1 })); }
     body.append(h("button", { onclick: () => this.gacha() }, "もどる"));

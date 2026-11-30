@@ -25,11 +25,11 @@ export function makeHit(g: Game, m: Member, mv: number, el: DmgEl, cat: Cat, icd
   if (g.teamAtkT > g.now) atk += st.baseAtk * 0.15;               // ヒナタ覚醒6
   atk += g.extraAtk(m);
   let bonus = st.dmg[el] + (st.dmg[cat === "plunge" ? "plunge" : cat] || 0) + (g.partyDmgT > 0 ? g.partyDmgV : 0) + g.extraDmg(m, el, cat);
-  let cr = st.cr + (cat === "ca" ? st.dmg.caCr : 0);
+  let cr = st.cr + (cat === "ca" ? st.dmg.caCr : 0) + g.extraCr(m);
   if (m.id === "hinata" && cat === "burst" && m.pOn(0)) cr += 0.1;
   const crit = Math.random() < cr;
   const frostCr = st.dmg.frostCr + (m.id === "ren" && m.cOn(1) && (cat === "na" || cat === "ca") ? 0.15 : 0);
-  return { src: m.id, pid: g.pid, atk, mv, el, cat, cr, cd: st.cd, bonus, em: st.em + g.extraEm(m), lvl: m.cs.lvl, rb: st.dmg.react || 0, icd: m.id + icd, icdT, crit, frostCr, ...extra } as Hit;
+  return { src: m.id, pid: g.pid, atk, mv, el, cat, cr, cd: st.cd, bonus, em: st.em + g.extraEm(m), lvl: m.cs.lvl, rb: (st.dmg.react || 0) + g.extraRb(m), icd: m.id + icd, icdT, crit, frostCr, ...extra } as Hit;
 }
 const emT = (em: number) => (16 * em) / (em + 2000);
 const emA = (em: number) => (2.78 * em) / (em + 1400);
@@ -74,7 +74,7 @@ export function applyHit(g: Game, e: Enemy, h: Hit) {
   }
   if (h.kb && !e.boss && !e.def.dummy && e.alive) { const d = e.pos.clone().sub(g.posOfPid(h.pid)); d.y = 0; d.normalize(); e.pos.addScaledVector(d, h.kb); }
   const defMul = (h.lvl + 100) / (h.lvl + 100 + (e.lvl + 100) * (1 - (e.defT > 0 ? e.defDown : 0)));
-  const dmg = (h.atk * h.mv + flat) * (1 + h.bonus) * (h.crit ? 1 + h.cd : 1) * defMul * resMul(e, el) * amp * (amp > 1 ? 1 + emA(h.em) + h.rb : 1);
+  const dmg = (h.atk * h.mv + flat) * (1 + h.bonus + (g.enemyBonus?.(e, h) || 0)) * (h.crit ? 1 + h.cd + ((h as any).cdAdd || 0) : 1) * defMul * resMul(e, el) * amp * (amp > 1 ? 1 + emA(h.em) + h.rb : 1) * (g.enemyTakenMul?.(e) || 1);
   e.lastHit = { src: h.src, cat: h.cat, tag: h.tag };
   g.damageEnemy(e, dmg, !!h.crit, el, label, h.src);
 }
@@ -101,6 +101,7 @@ export function updateEnemy(g: Game, e: Enemy, dt: number) {
   e.dots = e.dots.filter((d) => d.t > 0);
   if (!e.alive) return;
   if (e.frozen > 0) { e.frozen -= dt; return; }
+  if (g.enemyHeld?.(e)) return;
   // 切り上げられて浮いている（ゆっくり落ちてくる）
   const fe = e as any; if (fe.floatT > 0) { fe.floatT -= dt; const age = fe.floatMax - fe.floatT; e.pos.y = fe.floatBase + (age < 0.3 ? 3 * (age / 0.3) : 3 * Math.max(0, fe.floatT) / (fe.floatMax - 0.3)); return; }
   if (e.def.dummy) { e.hp = e.maxHp; return; }

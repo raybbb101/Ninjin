@@ -16,7 +16,7 @@ export const ELS_WITH_5 = () => ELS.filter((e) => charsOfEl(e, 5).length > 0);
 // 祈願に出る★4キャラ（配布の★4キャラも出る。覚醒は祈願で重ねて解放）
 export const FOUR_CHARS = () => CHARS.filter((c) => c.rarity === 4);
 export function beg() { const G: any = S.gacha; G.beg ||= { sel: "", n: 0, done: false }; return G.beg as { sel: string; n: number; done: boolean }; }
-export interface GSel { el: El; target: Partial<Record<El, string>>; weapon: string; fate: number; month: string; sandBought: number; four: string[] }
+export interface GSel { el: El; target: Partial<Record<El, string>>; weapon: string; fate: number; month: string; sandBought: number; four: string[]; five: string[]; ban: string }
 export function gsel(): GSel {
   const G: any = S.gacha;
   G.sel ||= { el: "fire", target: {}, weapon: "", fate: 0, month: "", sandBought: 0 };
@@ -26,11 +26,15 @@ export function gsel(): GSel {
   // 確率アップの★4（4人まで選べる）
   const ids = FOUR_CHARS().map((c) => c.id); G.sel.four = (G.sel.four || []).filter((id: string) => ids.includes(id)).slice(0, 4);
   if (!G.sel.four.length) G.sel.four = ids.slice(-4);
+  // 確率アップの★5（1〜4人）と、出さない★5（0〜1人）
+  const f5 = FIVE_CHARS().map((c) => c.id); G.sel.ban = f5.includes(G.sel.ban) ? G.sel.ban : "";
+  G.sel.five = (G.sel.five || []).filter((id: string) => f5.includes(id) && id !== G.sel.ban).slice(0, 4);
+  if (!G.sel.five.length) G.sel.five = f5.filter((id) => id !== G.sel.ban).slice(-4);
   return G.sel;
 }
 export const BANNER_INFO: Record<BannerId, { name: string; ticket: string; desc: string }> = {
   beginner: { name: "はじめての願い", ticket: "ticket_s", desc: "最大50回。50回以内に、自分で選んだ★5キャラが必ず1人手に入る！" },
-  char: { name: "キャラ祈願", ticket: "ticket_g", desc: "キャラクターの祈願。★4キャラは全員が登場（配布キャラも出るので、重ねて覚醒を解放できます）。自分で選んだ★4キャラ4人は確率アップ（★4のうち50%は、選んだ4人のだれか）。★3は武器がまだないため、自動で星砂15個に変わります。10回に1回は必ず★4以上！" },
+  char: { name: "キャラ祈願", ticket: "ticket_g", desc: "キャラクターの祈願。確率アップの★5キャラを1〜4人選べる（★5が出たら50%で選んだキャラのだれか。すり抜けたら次は必ず選んだキャラ）。出てほしくない★5キャラを1人選んで、出ないようにもできる。★4キャラは全員が登場（配布キャラも出るので、重ねて覚醒を解放できます）。自分で選んだ★4キャラ4人は確率アップ（★4のうち50%は、選んだ4人のだれか）。★3は武器がまだないため、自動で星砂15個に変わります。10回に1回は必ず★4以上！" },
   weapon: { name: "武器祈願", ticket: "ticket_g", desc: "武器だけが出る。欲しい★5武器を指定できる。すり抜けは最大2回まで、3回目の★5は必ず指定武器！" },
 };
 export interface Pull { kind: "char" | "weapon"; id: string; rarity: number; isNew?: boolean; cons?: number; dust: number; sand?: number; lost?: boolean; conv?: boolean }
@@ -50,9 +54,9 @@ export function pull(b: BannerId): Pull {
     G.p5[b] = 0;
     if (b === "beginner") { id = beg().sel; kind = "char"; beg().done = true; }
     else if (b === "char") {
-      kind = "char"; const target = sel.target[sel.el]!;
-      if (G.g.char || rnd() < 0.5 || FIVE_CHARS().length < 2) { id = target; G.g.char = false; }
-      else { id = pick(FIVE_CHARS().filter((c) => c.id !== target)).id; G.g.char = true; lost = true; }
+      kind = "char"; const ups = sel.five, others = FIVE_CHARS().filter((c) => !ups.includes(c.id) && c.id !== sel.ban);
+      if (G.g.char || rnd() < 0.5 || !others.length) { id = pick(ups); G.g.char = false; }
+      else { id = pick(others).id; G.g.char = true; lost = true; }
     } else {
       if (sel.fate >= 2 || rnd() < 0.5) { id = sel.weapon; sel.fate = 0; }
       else { id = pick(FIVE_WEAPONS().filter((w) => w.id !== sel.weapon)).id; sel.fate++; lost = true; }

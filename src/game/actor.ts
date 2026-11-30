@@ -5,7 +5,7 @@ import { Billboard } from "../gfx/billboard";
 import { FR, FW, FH, buildAtlas, type Dir } from "../gfx/charsprite";
 import { charById } from "../data/characters";
 import { clamp } from "../core/math";
-import { iceAt } from "./worldfx";
+import { iceAt, WF } from "./worldfx";
 
 export type Mode = "ground" | "air" | "glide" | "climb" | "swim" | "plunge" | "dash" | "dead";
 export function dirFor(face: number, camYaw: number): { dir: Dir; flip: boolean } {
@@ -29,9 +29,9 @@ export class PlayerActor {
   }
   groundAt(x: number, z: number) {
     if (this.arenaR > 0) { const dx = x - this.arenaC.x, dz = z - this.arenaC.z; return dx * dx + dz * dz < this.arenaR * this.arenaR ? this.arenaC.y : -200; }
-    const h = heightAt(x, z); return h < SEA && iceAt(x, z) ? SEA + 0.05 : h;
+    const h = heightAt(x, z); return h < SEA && (WF.walkWater || iceAt(x, z)) ? SEA + 0.05 : h;
   }
-  waterDeep(x: number, z: number) { return this.arenaR === 0 && heightAt(x, z) < SEA - 1.2 && !iceAt(x, z); }
+  waterDeep(x: number, z: number) { return this.arenaR === 0 && heightAt(x, z) < SEA - 1.2 && !iceAt(x, z) && !WF.walkWater; }
   canAct() { return this.mode === "ground" || this.mode === "swim" ? true : false; }
   spendStam(n: number) { if (this.stamina < n) return false; this.stamina -= n; this.stamRegenDelay = 1.2; return true; }
   // move: camera-relative input already turned into world dir (mx,mz) with magnitude 0..1
@@ -137,8 +137,9 @@ export class PlayerActor {
       if (d < r && d > 1e-4) { p.x = c.x + (dx / d) * r; p.z = c.z + (dz / d) * r; }
     }
   }
+  hidden = false;
   render(dt: number, camYaw: number, tint: THREE.Color, atkFrame: number) {
-    this.animT += dt;
+    this.animT += dt; this.bb.root.visible = !this.hidden; this.bb.shadow.visible = !this.hidden;
     const { dir, flip } = dirFor(this.face, camYaw);
     let f = 0;
     if (this.mode === "dead") f = FR.hurt[0];
