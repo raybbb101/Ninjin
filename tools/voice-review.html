@@ -1,0 +1,325 @@
+<title>NINJIN ボイス選び</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Zen+Maru+Gothic:wght@700;900&display=swap">
+<style>
+/* Layout: one column of line cards; each card holds the line text and its takes side by side, with pick / reject controls per take. */
+:root {
+  --bg: #f3f6f5;
+  --surface: #ffffff;
+  --fg: #1b2624;
+  --muted: #5d6e6a;
+  --line: #d6e0dd;
+  --accent: #1f7a6c;      /* wind teal, Kanata's element */
+  --accent-soft: #dcefeb;
+  --ok: #1f7a4a;
+  --ok-soft: #dff2e6;
+  --bad: #b23a3a;
+  --bad-soft: #f8e1e0;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+  --font-display: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Zen Kaku Gothic New", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111816; --surface: #19221f; --fg: #e4eeeb; --muted: #95a8a3; --line: #2b3834;
+    --accent: #5cc4b2; --accent-soft: #1d3632; --ok: #6fd39a; --ok-soft: #183427;
+    --bad: #ef8a85; --bad-soft: #3a1f1e; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111816; --surface: #19221f; --fg: #e4eeeb; --muted: #95a8a3; --line: #2b3834;
+  --accent: #5cc4b2; --accent-soft: #1d3632; --ok: #6fd39a; --ok-soft: #183427;
+  --bad: #ef8a85; --bad-soft: #3a1f1e; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 64px;
+}
+.wrap { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+header { display: flex; flex-direction: column; gap: 10px; }
+h1 { font-family: var(--font-display); font-weight: 900; font-size: 1.7rem; margin: 0; text-wrap: balance; }
+.who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; color: var(--muted); }
+.who strong { color: var(--fg); font-size: 1.15rem; font-family: var(--font-display); }
+.help { margin: 0; color: var(--muted); max-width: 62ch; }
+.bar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: var(--bg); padding-block: 10px; border-bottom: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.progress { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.progress .nums { font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+.progress .nums b { color: var(--fg); }
+.track { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; display: flex; }
+.track i { display: block; height: 100%; }
+.track .p { background: var(--ok); } .track .r { background: var(--bad); }
+.status { font-size: .85rem; color: var(--muted); }
+button { font: inherit; cursor: pointer; }
+button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.done-btn {
+  border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 700;
+  background: var(--accent); color: var(--bg);
+}
+.done-btn:disabled { opacity: .45; cursor: not-allowed; }
+.done-btn.sent { background: var(--ok); }
+.scene { display: flex; flex-direction: column; gap: 10px; }
+.scene h2 { margin: 6px 0 0; font-size: .8rem; letter-spacing: .12em; color: var(--muted); font-weight: 700; }
+.card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  padding: 14px; display: flex; flex-direction: column; gap: 12px;
+}
+.card.state-picked { border-color: var(--ok); }
+.card.state-redo { border-color: var(--bad); }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.text { font-size: 1.2rem; font-weight: 700; min-width: 0; }
+.chip { font-size: .75rem; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.chip.ok { background: var(--ok-soft); color: var(--ok); }
+.chip.bad { background: var(--bad-soft); color: var(--bad); }
+.prompt { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .75rem; color: var(--muted); overflow-wrap: anywhere; }
+.takes { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; }
+.take {
+  border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0;
+}
+.take.picked { border-color: var(--ok); background: var(--ok-soft); }
+.take.rejected { border-color: var(--bad); background: var(--bad-soft); }
+.row { display: flex; align-items: center; gap: 8px; }
+.label { font-weight: 700; font-variant-numeric: tabular-nums; margin-right: auto; }
+.play {
+  border: 1px solid var(--accent); color: var(--accent); background: transparent;
+  border-radius: 999px; padding: 5px 14px; display: inline-flex; align-items: center; gap: 6px;
+}
+.play.on { background: var(--accent); color: var(--surface); }
+.iconbtn {
+  width: 40px; height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface);
+  font-size: 1.05rem; font-weight: 700; color: var(--muted);
+}
+.iconbtn.ok[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); color: var(--surface); }
+.iconbtn.bad[aria-pressed="true"] { background: var(--bad); border-color: var(--bad); color: var(--surface); }
+textarea {
+  width: 100%; min-height: 64px; resize: vertical; font: inherit; font-size: .9rem;
+  border: 1px solid var(--bad); border-radius: 6px; padding: 6px 8px; background: var(--surface); color: var(--fg);
+}
+.note-saved { font-size: .75rem; color: var(--muted); min-height: 1em; }
+.notice { padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); color: var(--fg); font-size: .9rem; }
+.notice[data-kind="bad"] { background: var(--bad-soft); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>NINJIN ボイス選び</h1>
+    <div class="who"><strong>カナタ</strong><span id="whoSub">声：Takayuki Ito</span></div>
+    <p class="help">作り直したセリフだけを表示しているよ。▶で聞いて、良いほうに ✓ をつけてね。ダメなテイクには ✕ を押して、どこがダメか書いてね。全部決まったら「チェック完了」を押してね。</p>
+    <p class="help" id="doneInfo"></p>
+  </header>
+
+  <div class="bar">
+    <div class="progress">
+      <div class="nums" id="nums">読み込み中…</div>
+      <div class="track"><i class="p" id="trackP" style="width:0"></i><i class="r" id="trackR" style="width:0"></i></div>
+    </div>
+    <span class="status" id="status"></span>
+    <button class="done-btn" id="doneBtn" type="button" disabled>チェック完了</button>
+  </div>
+
+  <div id="notice" class="notice" hidden></div>
+  <main id="list" class="wrap" style="gap:16px"></main>
+</div>
+
+<script>
+const CHAR = "kanata";
+const BASE = "voice/kanata/";
+const SCENES = {
+  attack: "通常攻撃", heavy: "重撃", skill: "スキル（1回押し）", skill_hold: "スキル（長押し）",
+  skill_release: "スキル（離すとき）", burst: "奥義", dodge: "回避・ダッシュ", plunge: "落下攻撃",
+  hurt_light: "ダメージ（軽い）", hurt_heavy: "ダメージ（重い）", low_hp: "HPが少ない", down: "倒れた", switch_in: "出場"
+};
+let lines = [];
+let reviews = {};        // lineId -> {pick, reject:{a:{on,note},b:{on,note}}}
+let done = false;
+let db = null;
+let canWrite = true;
+const audio = new Audio();
+let playingKey = null;
+const noteTimers = {};
+
+const $ = (id) => document.getElementById(id);
+function el(tag, attrs = {}, kids = []) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") n.className = v;
+    else if (k === "text") n.textContent = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v);
+  }
+  for (const c of [].concat(kids)) if (c) n.append(c);
+  return n;
+}
+let takesOf = {};       // lineId -> ["c","d"]
+function rev(id) {
+  const r = reviews[id] || {};
+  const takes = takesOf[id] || [];
+  const reject = {};
+  for (const t of takes) reject[t] = { on: !!r.reject?.[t]?.on, note: r.reject?.[t]?.note || "" };
+  return { pick: takes.includes(r.pick) ? r.pick : null, reject, history: r.history || [] };
+}
+function lineState(r, id) {
+  if (r.pick) return "picked";
+  const takes = takesOf[id] || [];
+  if (takes.length && takes.every((t) => r.reject[t].on)) return "redo";
+  return "open";
+}
+function showNotice(msg, kind) { const n = $("notice"); n.textContent = msg; n.dataset.kind = kind || ""; n.hidden = !msg; }
+
+async function save(id, r) {
+  reviews[id] = r;
+  render();
+  if (!db || !canWrite) return;
+  $("status").textContent = "保存中…";
+  try {
+    await db.doc("reviews/" + id).set({ character: CHAR, pick: r.pick, reject: r.reject, history: r.history, updatedAt: new Date().toISOString() });
+    $("status").textContent = "保存しました";
+    if (done) { done = false; db.doc("status/" + CHAR).set({ done: false, updatedAt: new Date().toISOString() }).catch(() => {}); }
+  } catch (e) {
+    if (e && e.code === "invalid_argument") { canWrite = false; showNotice("このページでは保存できない設定になっています。チェックは見るだけになります。", "bad"); }
+    else $("status").textContent = "保存できませんでした。もう一度押してみてね。";
+  }
+}
+
+function togglePick(id, take) {
+  const r = rev(id);
+  r.pick = r.pick === take ? null : take;
+  if (r.pick) r.reject[take].on = false;
+  save(id, r);
+}
+function toggleReject(id, take) {
+  const r = rev(id);
+  r.reject[take].on = !r.reject[take].on;
+  if (r.reject[take].on && r.pick === take) r.pick = null;
+  save(id, r);
+}
+function editNote(id, take, value, savedEl) {
+  const r = rev(id);
+  r.reject[take].note = value;
+  reviews[id] = r;
+  savedEl.textContent = "入力中…";
+  clearTimeout(noteTimers[id + take]);
+  noteTimers[id + take] = setTimeout(async () => {
+    if (!db || !canWrite) { savedEl.textContent = ""; return; }
+    try {
+      await db.doc("reviews/" + id).set({ character: CHAR, pick: r.pick, reject: r.reject, history: r.history, updatedAt: new Date().toISOString() });
+      savedEl.textContent = "メモを保存しました";
+    } catch { savedEl.textContent = "保存できませんでした"; }
+    delete noteTimers[id + take];
+  }, 900);
+}
+
+function play(key, file) {
+  if (playingKey === key && !audio.paused) { audio.pause(); return; }
+  pendingKey = key;
+  audio.src = BASE + file;
+  audio.play().catch(() => { pendingKey = null; playingKey = null; render(); });
+}
+let pendingKey = null;
+audio.addEventListener("playing", () => { playingKey = pendingKey; render(); });
+audio.addEventListener("ended", () => { playingKey = null; render(); });
+audio.addEventListener("pause", () => { if (audio.ended || audio.src.endsWith(pendingKey + ".mp3")) { playingKey = null; render(); } });
+
+function render() {
+  const list = $("list");
+  const focusId = document.activeElement && document.activeElement.id;
+  const caret = document.activeElement && document.activeElement.selectionStart;
+  list.replaceChildren();
+  let picked = 0, redo = 0, rejectedTakes = 0;
+  let lastScene = null, group = null;
+  for (const ln of lines) {
+    if (ln.picked) continue;
+    if (ln.scene !== lastScene) {
+      group = el("section", { class: "scene" }, [el("h2", { text: SCENES[ln.scene] || ln.scene })]);
+      list.append(group); lastScene = ln.scene;
+    }
+    const r = rev(ln.id);
+    const st = lineState(r, ln.id);
+    if (st === "picked") picked++; if (st === "redo") redo++;
+    const takes = el("div", { class: "takes" });
+    for (const t of ln.takes) {
+      const key = ln.id + "_" + t;
+      if (r.reject[t].on) rejectedTakes++;
+      const isPick = r.pick === t, isRej = r.reject[t].on;
+      const playing = playingKey === key;
+      const box = el("div", { class: "take" + (isPick ? " picked" : "") + (isRej ? " rejected" : "") }, [
+        el("div", { class: "row" }, [
+          el("span", { class: "label", text: "テイク " + t.toUpperCase() }),
+          el("button", { type: "button", class: "play" + (playing ? " on" : ""), "aria-label": (playing ? "止める " : "再生 ") + ln.text + " テイク" + t.toUpperCase(), onclick: () => play(key, key + ".mp3") }, [playing ? "■ 停止" : "▶ 再生"]),
+          el("button", { type: "button", class: "iconbtn ok", "aria-pressed": String(isPick), "aria-label": "テイク" + t.toUpperCase() + "を使う", title: "このテイクを使う", onclick: () => togglePick(ln.id, t) }, ["✓"]),
+          el("button", { type: "button", class: "iconbtn bad", "aria-pressed": String(isRej), "aria-label": "テイク" + t.toUpperCase() + "はダメ", title: "ダメ（作り直し）", onclick: () => toggleReject(ln.id, t) }, ["✕"])
+        ])
+      ]);
+      if (isRej) {
+        const saved = el("div", { class: "note-saved" });
+        const ta = el("textarea", { id: "note-" + key, placeholder: "どこがダメ？（例：息の音が長い、もっと低く、早すぎる）" });
+        ta.value = r.reject[t].note;
+        ta.addEventListener("input", () => editNote(ln.id, t, ta.value, saved));
+        box.append(ta, saved);
+      }
+      takes.append(box);
+    }
+    const chip = st === "picked" ? el("span", { class: "chip ok", text: "テイク" + r.pick.toUpperCase() + "に決定" })
+      : st === "redo" ? el("span", { class: "chip bad", text: "作り直し" }) : null;
+    group.append(el("article", { class: "card state-" + st }, [
+      el("div", { class: "head" }, [el("span", { class: "text", text: "「" + ln.text + "」" }), chip]),
+      el("div", { class: "prompt", text: ln.prompt }),
+      takes
+    ]));
+  }
+  const open = lines.filter((l) => !l.picked);
+  const total = open.length || 1;
+  const decided = picked + redo;
+  $("nums").innerHTML = "";
+  $("nums").append("決定 ", el("b", { text: String(picked) }), " ／ 作り直し ", el("b", { text: String(redo) }), " ／ 作り直し分 " + open.length + " セリフ（✕ のテイク " + rejectedTakes + "）");
+  $("trackP").style.width = (picked / total * 100) + "%";
+  $("trackR").style.width = (redo / total * 100) + "%";
+  const btn = $("doneBtn");
+  btn.disabled = !open.length || decided < open.length || !canWrite || !db;
+  btn.classList.toggle("sent", done);
+  btn.textContent = done ? "完了を送信済み" : "チェック完了";
+  if (focusId) { const f = document.getElementById(focusId); if (f) { f.focus(); if (caret != null && f.setSelectionRange) f.setSelectionRange(caret, caret); } }
+}
+
+$("doneBtn").addEventListener("click", async () => {
+  if (!db) return;
+  try {
+    await db.doc("status/" + CHAR).set({ done: true, updatedAt: new Date().toISOString() });
+    done = true; render();
+    showNotice("ありがとう！チェック完了を受け取ったよ。Claudeに「チェック終わったよ」と伝えてね。", "");
+  } catch { $("status").textContent = "送信できませんでした。もう一度押してみてね。"; }
+});
+
+async function start() {
+  try {
+    const res = await fetch(BASE + "lines.json");
+    lines = (await res.json()).lines;
+    for (const l of lines) takesOf[l.id] = l.takes || [];
+    const fixed = lines.filter((l) => l.picked).length;
+    $("doneInfo").textContent = "決定ずみ：" + fixed + " セリフ（ゲームに入れたよ）。ここには出さないね。";
+    if (!lines.some((l) => !l.picked)) showNotice("カナタのセリフは全部決まったよ！", "");
+  } catch { showNotice("セリフの一覧を読み込めませんでした。ページを開き直してね。", "bad"); }
+  render();
+  db = await (window.claude?.use ? window.claude.use("db") : Promise.resolve(null));
+  if (!db) { showNotice("チェックを保存できない画面で開いています。claude.ai にサインインして開くと保存できるよ。", "bad"); render(); return; }
+  const timer = setTimeout(() => { $("status").textContent = "保存データにまだつながりません…"; }, 10000);
+  db.collection("reviews").where("character", "==", CHAR).onSnapshot((snap) => {
+    if (!snap.metadata.fromCache) { clearTimeout(timer); if ($("status").textContent.startsWith("保存データ")) $("status").textContent = ""; }
+    const next = {};
+    for (const d of snap.docs) next[d.id] = d.data();
+    // keep a note the viewer is typing right now
+    for (const id in reviews) if (noteTimers[id + "a"] || noteTimers[id + "b"]) next[id] = reviews[id];
+    reviews = next; render();
+  }, () => { clearTimeout(timer); $("status").textContent = "保存データを読み込めませんでした。"; });
+  db.doc("status/" + CHAR).onSnapshot((s) => { done = !!(s.exists && s.data().done); render(); }, () => {});
+}
+start();
+</script>
