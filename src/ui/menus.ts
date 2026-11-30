@@ -14,7 +14,7 @@ import { wish, BANNER_INFO, beg, gsel, charsOfEl, ELS_WITH_5, FOUR_CHARS, FIVE_W
 import { MAILS } from "../data/mail";
 import { CARDS } from "../data/cards";
 import { charBase } from "../game/stats";
-import { portrait, fullBody, weaponIcon } from "../gfx/charsprite";
+import { dropAtlas, portrait, fullBody, weaponIcon } from "../gfx/charsprite";
 import { mapImage } from "./mapimg";
 import { POIS, byId } from "../world/worldgen";
 import { HALF, REGION_NAME } from "../world/terrain";
@@ -77,6 +77,7 @@ export class Menus {
       const tabs = h("div", { class: "tabs" }); for (const [k, l] of [["info", "属性"], ["level", "レベル"], ["weapon", "武器"], ["relic", "遺紋"], ["talent", "天賦"], ["cons", "覚醒"]]) tabs.append(h("div", { class: "tab" + (this.tab === k ? " on" : ""), onclick: () => { this.tab = k; render(); } }, l));
       const art = artImg(d.id, "standart big") || (() => { const c = fullBody(d.look, d.weapon, 4, d.id); c.className = "fullart"; return c; })();
       const head = h("div", { class: "chead" + (artImg(d.id) ? " witharts" : "") }, art, h("div", {}, h("div", { class: "cname" }, d.name, h("small", { style: `color:${RCOL[d.rarity]}` }, " " + stars(d.rarity))), h("div", { class: "ctitle" }, d.title), h("div", { class: "ctags" }, h("span", { class: "eltag", style: `background:${EL_INFO[d.el].color}` }, EL_INFO[d.el].name), h("span", {}, WEAPON_TYPE_NAME[d.weapon]), h("span", {}, `Lv.${cs.lvl}/${ASC_CAP[cs.asc]}`), cs.cons ? h("span", {}, `覚醒${cs.cons}`) : null)));
+      if (d.id === "mc") { const cur = S.flags.mcGender || "m"; head.lastElementChild!.append(h("div", { class: "gswap" }, h("small", {}, "姿："), ...(["m", "f"] as const).map((gd) => h("button", { class: "sub" + (cur === gd ? " on" : ""), onclick: () => { if (cur !== gd) { this.setMcGender(gd); render(); } } }, gd === "m" ? "男の子（カナタ）" : "女の子（ハルカ）")))); }
       const main = h("div", { class: "cmain" }, head, tabs, this.charTab(d.id, render));
       body.append(side, main);
     };
@@ -313,6 +314,12 @@ export class Menus {
     body.append(h("button", { onclick: () => this.gacha() }, "もどる"));
     this.panel(BANNER_INFO[b].name + "：詳細", body, "wide");
   }
+  // 主人公の姿（性別）を切り替える（しばらくの間、自由に変えられる）
+  setMcGender(gd: "m" | "f") {
+    S.flags.mcGender = gd; applyMcGender(gd); (window as any).NINJIN_MCG = gd; dropAtlas("mc"); markDirty(); persist(true);
+    const p = this.g.player; if (p.charId === "mc") { p.charId = ""; p.setChar("mc"); }
+    bus.emit("party"); bus.emit("chars"); bus.emit("toast", `旅人の姿を「${gd === "m" ? "カナタ" : "ハルカ"}」にしました`);
+  }
   fmtRow(r: NumRow, v: number | number[]) {
     const f = (x: number) => r.unit === "atk" ? `${(x * 100).toFixed(1)}%` : r.unit === "hp" ? `HP上限の${(x * 100).toFixed(1)}%` : r.unit === "s" ? `${x}秒` : r.unit === "pct" ? `${(x * 100).toFixed(1)}%` : r.unit === "flat" ? `${Math.round(x)}` : `${x}`;
     if ((r.unit === "hpflat" || r.unit === "defflat" || r.unit === "atkflat") && Array.isArray(v)) return `${r.unit === "hpflat" ? "HP上限" : r.unit === "defflat" ? "防御力" : "攻撃力"}の${(v[0] * 100).toFixed(2)}% + ${Math.round(v[1])}`;
@@ -332,7 +339,7 @@ export class Menus {
   }
   genderPick(done: (g: "m" | "f") => void) {
     const ov = h("div", { class: "cardov" });
-    const pick = (g: "m" | "f") => { if (!confirm(`${g === "m" ? "カナタ（男の子）" : "ハルカ（女の子）"}でいい？ あとから変えることはできないよ。`)) return; ov.remove(); done(g); };
+    const pick = (g: "m" | "f") => { if (!confirm(`${g === "m" ? "カナタ（男の子）" : "ハルカ（女の子）"}でいい？ キャラクター画面でいつでも変えられるよ。`)) return; ov.remove(); done(g); };
     const am = artImg("mc", "standart pick", "m")!, af = artImg("mc", "standart pick", "f")!;
     ov.append(h("div", { class: "ct" }, "旅人の姿を選んでね"), h("small", { class: "picked" }, "性別だけが違い、能力やスキルは同じです。選んだあとは変えられません。"),
       h("div", { class: "cards" }, h("div", { class: "card", onclick: () => pick("m") }, am, h("div", { class: "cn" }, "カナタ"), h("small", {}, "男の子")), h("div", { class: "card", onclick: () => pick("f") }, af, h("div", { class: "cn" }, "ハルカ"), h("small", {}, "女の子"))));

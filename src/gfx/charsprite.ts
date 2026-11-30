@@ -182,6 +182,7 @@ export function drawFrame(c: C, ox: number, oy: number, L: Look, dir: Dir, f: nu
   }
 }
 const cache = new Map<string, HTMLCanvasElement>();
+export function dropAtlas(key: string) { cache.delete(key); }
 export function buildAtlas(key: string, L: Look, wt: WeaponType): HTMLCanvasElement {
   if (cache.has(key)) return cache.get(key)!;
   const cv = document.createElement("canvas"); cv.width = FW * NF; cv.height = FH * 3;

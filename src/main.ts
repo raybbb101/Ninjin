@@ -20,7 +20,7 @@ import { fullBody } from "./gfx/charsprite";
 function pickGender(): Promise<void> {
   return new Promise((res) => {
     const ov = h("div", { class: "cardov", style: "z-index:60;background:#14112a" });
-    const mk = (g: "m" | "f", nm: string, sub: string) => { const art = artImg("mc", "standart pick", g)!; return h("div", { class: "card", onclick: () => { if (!confirm(`${nm}（${sub}）でいい？ あとから変えることはできないよ。`)) return; S.flags.mcGender = g; applyMcGender(g); (window as any).NINJIN_MCG = g; addChar("mc"); S.mail["mc_gift"] = 2; markDirty(); persist(true); ov.remove(); res(); } }, art, h("div", { class: "cn" }, nm), h("small", {}, sub)); };
+    const mk = (g: "m" | "f", nm: string, sub: string) => { const art = artImg("mc", "standart pick", g)!; return h("div", { class: "card", onclick: () => { if (!confirm(`${nm}（${sub}）でいい？ キャラクター画面でいつでも変えられるよ。`)) return; S.flags.mcGender = g; applyMcGender(g); (window as any).NINJIN_MCG = g; addChar("mc"); S.mail["mc_gift"] = 2; markDirty(); persist(true); ov.remove(); res(); } }, art, h("div", { class: "cn" }, nm), h("small", {}, sub)); };
     ov.append(h("div", { class: "ct" }, "七彩の旅人の姿を選んでね"), h("small", { class: "picked" }, "性別だけが違い、能力やスキルは同じです。選んだあとは変えられません。"), h("div", { class: "cards" }, mk("m", "カナタ", "男の子"), mk("f", "ハルカ", "女の子")));
     document.body.append(ov);
   });
