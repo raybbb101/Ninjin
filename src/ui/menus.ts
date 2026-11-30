@@ -23,6 +23,7 @@ import { bus } from "../core/events";
 import { fmt, pct, Rng } from "../core/math";
 import { SHEETS, palOf } from "../gfx/fx";
 import { enemyById } from "../data/enemies";
+import { stopVoice } from "./voice";
 
 const fmtStat = (k: string, v: number) => (FLAT.has(k) ? fmt(v) : pct(v));
 const itemName = (id: string) => itemById(id)?.name || id;
@@ -437,6 +438,7 @@ export class Menus {
       sel("ぼかし演出（HD-2D）", [["on", "オン"], ["off", "オフ"]], st.tilt ? "on" : "off", (v) => { st.tilt = v === "on"; this.g.gfx.tilt = st.tilt; this.g.gfx.resize(); }),
       sel("FPS表示", [["on", "オン"], ["off", "オフ"]], st.fps ? "on" : "off", (v) => (st.fps = v === "on")),
       sel("効果音", [["on", "オン"], ["off", "オフ"]], st.sfx ? "on" : "off", (v) => (st.sfx = v === "on")),
+      sel("キャラボイス", [["on", "オン"], ["off", "オフ"]], st.voice !== false ? "on" : "off", (v) => { st.voice = v === "on"; if (!st.voice) stopVoice(); }),
       h("div", { class: "row" }, h("span", {}, "名前（マルチで表示）"), h("input", { value: st.name, maxlength: 10, onchange: (e: any) => { st.name = e.target.value || "旅人"; markDirty(); } })),
       h("h3", {}, "データ"),
       h("div", { class: "btns" }, h("button", { onclick: () => { persist(true); const code = exportSave(); navigator.clipboard?.writeText(code).then(() => bus.emit("toast", "引き継ぎコードをコピーしました"), () => prompt("引き継ぎコード", code)); } }, "引き継ぎコードをコピー"), h("button", { onclick: () => { const c = prompt("引き継ぎコードを貼り付けてください"); if (c) { try { importSave(c); location.reload(); } catch { alert("コードが正しくありません"); } } } }, "コードから復元")),

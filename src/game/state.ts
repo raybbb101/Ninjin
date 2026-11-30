@@ -16,7 +16,7 @@ export interface Save {
   gacha: { p5: Record<string, number>; p4: Record<string, number>; g: Record<string, boolean>; hist: { t: number; b: string; id: string; r: number }[] };
   pos: { x: number; y: number; z: number }; camps: Record<string, number>; bosses: Record<string, number>; tower: Record<string, number>;
   mail: Record<string, number>;
-  settings: { quality: "low" | "mid" | "high" | "auto"; fps: boolean; sfx: boolean; tilt: boolean; name: string };
+  settings: { quality: "low" | "mid" | "high" | "auto"; fps: boolean; sfx: boolean; voice?: boolean; tilt: boolean; name: string };
   seq: number; stats: { kills: number; reacts: number; play: number };
 }
 const KEY = "ninjin.save.v1";
@@ -57,7 +57,7 @@ function fresh(): Save {
     daily: { date: "", tasks: [], claimed: [], bonus: false },
     gacha: { p5: { standard: 0, event: 0, weapon: 0 }, p4: { standard: 0, event: 0, weapon: 0 }, g: { event: false, weapon: false }, hist: [] },
     pos: { x: 0, y: 0, z: 0 }, camps: {}, bosses: {}, tower: {}, mail: {},
-    settings: { quality: "auto", fps: false, sfx: true, tilt: true, name: "旅人" },
+    settings: { quality: "auto", fps: false, sfx: true, voice: true, tilt: true, name: "旅人" },
     seq: 0, stats: { kills: 0, reacts: 0, play: 0 },
   };
 }

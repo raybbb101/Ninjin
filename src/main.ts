@@ -13,6 +13,7 @@ import { bus } from "./core/events";
 import { EL_INFO } from "./data/elements";
 import { h, artImg } from "./ui/dom";
 import { initSfx } from "./ui/sfx";
+import { initVoice } from "./ui/voice";
 import { applyMcGender, charById } from "./data/characters";
 import { fullBody } from "./gfx/charsprite";
 // はじめての起動：旅人の姿を選ぶ（メール「旅のはじまり」の受け取り）
@@ -46,7 +47,7 @@ async function start() {
   const ov = new Overlay(document.getElementById("overlay") as HTMLCanvasElement, g);
   const net = new Net(g); (window as any).NINJIN_NET = net; (window as any).NINJIN = g;
   (window as any).NINJIN_DBG = { S, POIS, byId, resolveTarget, addChar }; (window as any).NINJIN_MENUS = menus;
-  initSfx();
+  initSfx(); initVoice();
   // warm up a few frames so chunks are built before the title fades
   for (let i = 0; i < 14; i++) g.view.update(g.player.pos.x, g.player.pos.z, 0);
   g.render(0.016);

@@ -12,10 +12,7 @@
       "scene": "attack",
       "text": "はっ！",
       "prompt": "[focused] [sharp] はっ！",
-      "takes": [
-        "c",
-        "d"
-      ]
+      "picked": "d"
     },
     {
       "id": "kanata_atk_02",
@@ -71,10 +68,7 @@
       "scene": "skill_hold",
       "text": "まだまだ…！",
       "prompt": "[determined] [focused] まだまだ…！",
-      "takes": [
-        "c",
-        "d"
-      ]
+      "picked": "c"
     },
     {
       "id": "kanata_release_01",
@@ -95,10 +89,7 @@
       "scene": "burst",
       "text": "迅き風よ、すべてを巻き上げろ！",
       "prompt": "[intense] [low voice] はやき風よ… [quickly] [shouting] [powerful] すべてを巻き上げろ！",
-      "takes": [
-        "c",
-        "d"
-      ]
+      "picked": "c"
     },
     {
       "id": "kanata_burst_03",
@@ -112,30 +103,21 @@
       "scene": "dodge",
       "text": "おっと！",
       "prompt": "[casual] [lightly] [quickly] おっと！",
-      "takes": [
-        "c",
-        "d"
-      ]
+      "picked": "d"
     },
     {
       "id": "kanata_dodge_02",
       "scene": "dodge",
       "text": "見えてるよ。",
       "prompt": "[confident] [crisp] [clear voice] 見えてるよ。",
-      "takes": [
-        "c",
-        "d"
-      ]
+      "picked": "c"
     },
     {
       "id": "kanata_dodge_03",
       "scene": "dodge",
       "text": "おっと！見えてるよ。",
       "prompt": "[casual] [lightly] おっと！ [confident] [crisp] [clear voice] 見えてるよ。",
-      "takes": [
-        "c",
-        "d"
-      ]
+      "picked": "c"
     },
     {
       "id": "kanata_plunge_01",
@@ -149,20 +131,14 @@
       "scene": "hurt_light",
       "text": "くっ！",
       "prompt": "[pained] [short] くっ！",
-      "takes": [
-        "c",
-        "d"
-      ]
+      "picked": "d"
     },
     {
       "id": "kanata_hurt_02",
       "scene": "hurt_light",
       "text": "うっ！",
       "prompt": "[pained] [short] うっ！",
-      "takes": [
-        "c",
-        "d"
-      ]
+      "picked": "c"
     },
     {
       "id": "kanata_hurtbig_01",
@@ -183,10 +159,7 @@
       "scene": "down",
       "text": "ごめん…先に、行ってくれ…",
       "prompt": "[pained] [sad] [clear voice] ごめん… 先に、行ってくれ…",
-      "takes": [
-        "c",
-        "d"
-      ]
+      "picked": "c"
     },
     {
       "id": "kanata_switch_01",
@@ -200,10 +173,7 @@
       "scene": "switch_in",
       "text": "任せて。",
       "prompt": "[confident] [calm] [clear voice] 任せて。",
-      "takes": [
-        "c",
-        "d"
-      ]
+      "picked": "c"
     }
   ]
 }
