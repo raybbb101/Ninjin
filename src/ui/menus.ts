@@ -67,9 +67,15 @@ export class Menus {
   }
   // ---------------- characters ----------------
   chars(id?: string) {
-    const list = allChars(); if (id) this.selChar = id; if (!this.selChar || !S.chars[this.selChar]) this.selChar = this.g.cur.id;
+    // 開いたときは、いまフィールドにいるキャラを表示する
+    const list = allChars(); this.selChar = id || this.g.cur.id; if (!S.chars[this.selChar]) this.selChar = list[0]?.id;
     const body = h("div", { class: "chars" }); const p = this.panel("キャラクター", body, "wide");
+    let shown = "";
     const render = () => {
+      // 作り直しても、スクロールの位置はそのままにする
+      const ls = (body.querySelector(".clist") as HTMLElement | null)?.scrollTop || 0, same = shown === this.selChar;
+      const ms = same ? [...body.querySelectorAll(".cmain, .cmain *")].map((el) => (el as HTMLElement).scrollTop) : [];
+      const ps = same ? (p as HTMLElement).querySelector(":scope > div:last-child")?.scrollTop || 0 : 0;
       clear(body);
       const side = h("div", { class: "clist" });
       for (const d of list) { const pc = portrait(d.look, d.weapon, 2, d.id); side.append(h("div", { class: "ci" + (d.id === this.selChar ? " on" : ""), style: `--r:${RCOL[d.rarity]}`, onclick: () => { this.selChar = d.id; render(); } }, pc, h("span", {}, d.name), h("i", { style: `background:${EL_INFO[d.el].color}` }))); }
@@ -80,6 +86,9 @@ export class Menus {
       if (d.id === "mc") { const cur = S.flags.mcGender || "m"; head.lastElementChild!.append(h("div", { class: "gswap" }, h("small", {}, "姿："), ...(["m", "f"] as const).map((gd) => h("button", { class: "sub" + (cur === gd ? " on" : ""), onclick: () => { if (cur !== gd) { this.setMcGender(gd); render(); } } }, gd === "m" ? "男の子（カナタ）" : "女の子（ハルカ）")))); }
       const main = h("div", { class: "cmain" }, head, tabs, this.charTab(d.id, render));
       body.append(side, main);
+      const nl = body.querySelector(".clist") as HTMLElement | null; if (nl) nl.scrollTop = ls;
+      if (same) { [...body.querySelectorAll(".cmain, .cmain *")].forEach((el, k) => { if (ms[k]) (el as HTMLElement).scrollTop = ms[k]; }); const pb = (p as HTMLElement).querySelector(":scope > div:last-child"); if (pb && ps) pb.scrollTop = ps; }
+      shown = this.selChar;
     };
     this.onChange = render; render(); void p;
   }
