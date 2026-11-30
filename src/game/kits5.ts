@@ -1,4 +1,4 @@
-// v0.9 新しい★5キャラ4人（ホムラ・ヒサメ・スバル・トウヤ）
+// v0.9 新しい★5キャラ4人（ホムラ・フユキ・ミラ・トウヤ）
 import * as THREE from "three";
 import type { Game } from "./game";
 import type { Member } from "./member";
@@ -18,10 +18,10 @@ const mem = (g: Game, id: string) => g.members.find((x) => x.id === id && !x.dea
 const S5 = {
   // ホムラ
   infuse: null as null | { m: Member; t: number },
-  // ヒサメ
+  // フユキ
   ghost: null as null | { m: Member; t: number; healT: number; tickT: number; mesh: THREE.Object3D; ang: number; cd: Map<number, number> },
   marks: new Map<number, number>(), healCdT: 0, healRecvT: 0,
-  // スバル
+  // ミラ
   phantoms: [] as { m: Member; pos: THREE.Vector3; t: number; tick: number; mesh: THREE.Object3D; kind: "skill" | "dash"; dmgK: number }[],
   stream: null as null | { m: Member; t: number; made: boolean },
   bubbles: new Map<number, { t: number; mesh: THREE.Object3D; ext: number }>(), omen: new Map<number, number>(), c1T: 0, readStacks: 0, readT: 0, extCdT: 0,
@@ -44,7 +44,7 @@ function homuraSlash(g: Game, m: Member) {
   if (m.cOn(6)) { m.st2.c6n = 2; m.st2.c6T = g.now + 6; g.comboT = Math.max(g.comboT, 3); } else g.combo = 0;
   g.atkT = 0.35; g.atkFrameT = 0.35;
 }
-// ================= ヒサメ =================
+// ================= フユキ =================
 function ghostMesh(g: Game, pos: THREE.Vector3) {
   const grp = new THREE.Group();
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), new THREE.MeshBasicMaterial({ color: 0xe8f4ff, transparent: true, opacity: 0.85 })); grp.add(body);
@@ -57,7 +57,7 @@ const hisameExtra = () => extraOn("hisame");
 function hisameHealHit(g: Game, m: Member) {
   const [pc, fl] = rowA(m, "skill", "命中時の回復量"); g.healTeamAbs((m.st.atk * pc + fl) * (1 + m.st.heal), true);
 }
-// ================= スバル =================
+// ================= ミラ =================
 function phantomMesh(g: Game, pos: THREE.Vector3) {
   const grp = new THREE.Group();
   const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, 1.5, 10), new THREE.MeshBasicMaterial({ color: 0x6ab8ff, transparent: true, opacity: 0.45 })); body.position.y = 0.8; grp.add(body);
@@ -184,7 +184,7 @@ function update5(g: Game, dt: number) {
   // ホムラ
   for (const x of g.members) if (x.id === "homura" && x.st2.chain && (g.now > x.st2.chain.until || x.st2.chain.n >= 3 || g.cur !== x)) x.st2.chain = null;
   if (S5.infuse) { S5.infuse.t -= dt; if (S5.infuse.t <= 0 || g.cur !== S5.infuse.m) S5.infuse = null; }
-  // ヒサメの守霊
+  // フユキの守霊
   const Gh = S5.ghost;
   if (Gh) {
     const m = Gh.m; Gh.t -= dt; Gh.healT -= dt; Gh.tickT -= dt; Gh.ang += dt * 2;
@@ -193,7 +193,7 @@ function update5(g: Game, dt: number) {
     if (Gh.healT <= 0) { Gh.healT = 2.5; const [pc, fl] = rowA(m, "skill", "継続回復量"); g.healCurAbs((m.st.atk * pc + fl) * (1 + m.st.heal) * 0.3); }
     if (Gh.t <= 0) { Gh.mesh.removeFromParent(); S5.ghost = null; }
   }
-  // スバルの幻
+  // ミラの幻
   for (let i = S5.phantoms.length - 1; i >= 0; i--) {
     const P = S5.phantoms[i]; P.t -= dt; P.tick -= dt; P.mesh.rotation.y += dt;
     if (P.kind === "skill" && P.tick <= 0) { P.tick = 1; g.hitCircle(P.pos, 3, makeHit(g, P.m, tv(P.m, "skill", "継続ダメージ"), "water", "skill", "Ec", 2.5)); }
@@ -215,7 +215,7 @@ function update5(g: Game, dt: number) {
     if (B.t <= 0) popBubble(g, e);
   }
   for (const [id, t] of S5.omen) if (t < g.now) S5.omen.delete(id);
-  // スバル覚醒6
+  // ミラ覚醒6
   for (const x of g.members) if (x.id === "subaru" && x.cOn(6)) { const near = S5.stream || [...g.enemies.values()].some((e) => e.alive && isBubbled(e) && e.pos.distanceToSquared(p.pos) < 100); if (near) { x.st2.c6v = Math.min(1.8, (x.st2.c6v || 0) + 0.6 * dt); x.st2.c6T = g.now + 8; } if ((x.st2.c6T || 0) < g.now) x.st2.c6v = 0; }
   // トウヤの印
   const M = S5.mark; if (M) { M.t -= dt; M.mesh.rotation.y += dt * 4; if (M.t <= 0 || g.cur !== M.m) clearMark(g, true); }
@@ -232,7 +232,7 @@ function endStream(g: Game) {
   g.fxAt("react-bloom", g.player.pos, "water", 1);
   if (g.role !== "guest") for (const e of g.enemiesNear(g.player.pos, 4)) setAura(e, "water", 6);
 }
-// ダッシュを激流にする（スバル）
+// ダッシュを激流にする（ミラ）
 KIT_HOOKS.dodge = (g: Game) => {
   const m = g.cur; if (m.id !== "subaru" || !m.pOn(0)) return false;
   const p = g.player; if (p.mode !== "ground" && p.mode !== "swim") return false;
@@ -286,14 +286,14 @@ export function onHit5(g: Game, e: Enemy, h: Hit) {
   // 星泡は攻撃を受けるとはじける
   if (S5.bubbles.has(e.id)) { const sb = g.members.find((x) => x.id === "subaru"); if (sb?.cOn(1)) S5.c1T = g.now + 8; popBubble(g, e); }
   if ((S5.omen.get(e.id) || 0) > g.now) { const sb = g.members.find((x) => x.id === "subaru"); if (sb?.cOn(1)) S5.c1T = g.now + 8; }
-  // ヒサメ
+  // フユキ
   const Gh = S5.ghost;
   if (Gh && m === g.cur && (Gh.m.st2.addCdT || 0) < g.now) { Gh.m.st2.addCdT = g.now + 2.2; g.later(0.1, () => { if (e.alive) g.sendHit(e, makeHit(g, Gh.m, tv(Gh.m, "skill", "ユキボウの追加攻撃ダメージ"), "frost", "skill", "Ea", 2.5, { tag: "extra" })); }); }
   if (m.id === "hisame" && naca && Gh) hisameHealHit(g, m);
   if (m.id === "hisame" && naca && m.pOn(1) && (m.st2.p2T || 0) < g.now && Math.random() < (hisameExtra() ? 1 : 0.5)) { m.st2.p2T = g.now + (hisameExtra() ? 15 : 30); S5.marks.set(e.id, Math.max(S5.marks.get(e.id) || 0, g.now + 6)); g.label(e.pos, "還魂の札", "#9ae8ff"); }
   if ((S5.marks.get(e.id) || 0) > g.now && S5.healCdT < g.now) { const hs = g.members.find((x) => x.id === "hisame"); if (hs) { S5.healCdT = g.now + 0.5; const [pc, fl] = rowA(hs, "burst", "回復量"); g.healCurAbs((hs.st.atk * pc + fl) * (1 + hs.st.heal) * 0.25); if (hs.cOn(4)) { const low = g.members.filter((x) => !x.dead).sort((a, b) => a.hp / a.st.hp - b.hp / b.st.hp)[0]; if (low) low.hp = Math.min(low.st.hp, low.hp + hs.st.atk * 1.8 * 0.25); } } }
   if (m.id === "hisame" && hisameExtra() && m.cOn(1) && (h.cat === "skill") && (m.st2.c1x || 0) < g.now) { m.st2.c1x = g.now + 6; m.energy = Math.min(m.maxEnergy, m.energy + 6); }
-  // スバル
+  // ミラ
   if (m.id === "subaru" && naca) {
     if (extraOn("subaru") && g.members.filter((x) => extraOn(x.id)).length >= 2) { if (S5.readT < g.now) S5.readStacks = 0; if ((m.st2.readCd || 0) < g.now) { m.st2.readCd = g.now + 0.1; S5.readStacks = Math.min(3, S5.readStacks + 1); S5.readT = g.now + 8; } if (S5.extCdT < g.now) { S5.extCdT = g.now + 0.5; for (const [, B] of S5.bubbles) if (B.ext < 8) { B.ext += 2; B.t += 2; } } }
     if (h.cat === "ca") { if (m.cOn(2)) for (const x of g.members) { x.st2.emAdd = Math.max(x.st2.emAdd && x.st2.emT > g.now ? x.st2.emAdd : 0, 80); x.st2.emT = g.now + 12; } m.st2.c6v = 0; }
@@ -304,7 +304,7 @@ export function onHit5(g: Game, e: Enemy, h: Hit) {
   // ホムラ覚醒6
   if (m.id === "homura" && h.cat === "na" && (m.st2.c6n || 0) > 0) m.st2.c6n--;
 }
-// スバルの通常攻撃（自動重撃）
+// ミラの通常攻撃（自動重撃）
 { const prev = KIT_HOOKS.naHit; KIT_HOOKS.naHit = (g: Game, m: Member) => { prev?.(g, m); if (m.id !== "subaru" || !m.cOn(2)) return; const force = (m.st2.c2Force || 0) > g.now; if (force || ((m.st2.c2cd || 0) < g.now && Math.random() < 0.2)) { m.st2.c2Force = 0; m.st2.c2cd = g.now + 5; g.later(0.15, () => chargedAttack(g, m)); } }; }
 // ホムラ覚醒2：ダメージを受けると
 export function onHurt5(g: Game, m: Member) { if (m.id === "homura" && m.cOn(2) && (m.st2.c2cd || 0) < g.now) { m.st2.c2cd = g.now + 1.5; m.st2.c2n = Math.min(3, ((m.st2.c2T || 0) > g.now ? m.st2.c2n || 0 : 0) + 1); m.st2.c2T = g.now + 10; } }
@@ -326,7 +326,7 @@ bus.on("reaction", (name: string, pid: number, e?: Enemy, h?: Hit) => {
 KIT_HOOKS.spinMax = (m: Member) => (m.id === "homura" && m.pOn(0) ? 8 : 5);
 { const prev = KIT_HOOKS.caStam; KIT_HOOKS.caStam = (m: Member) => (prev ? prev(m) : 1) * (m.id === "homura" && m.pOn(0) ? 0.5 : 1); }
 { const prev = KIT_HOOKS.cd3; KIT_HOOKS.cd3 = (m: Member, hold: boolean) => (prev ? prev(m, hold) : 1) * (m.id === "hisame" && extraOn("hisame") ? 0.8 : 1); }
-// 挑発（スバルの幻）
+// 挑発（ミラの幻）
 KIT_HOOKS.taunt = (pos: THREE.Vector3, r: number) => { for (const P of S5.phantoms) if (P.kind === "skill" && P.pos.distanceToSquared(pos) < r * r) return { pos: P.pos }; return null; };
 KIT_HOOKS.enemyFrozen = (e: Enemy) => { const B = S5.bubbles.get(e.id); return !!B && B.t > 0 && !e.boss && e.body !== "golem"; };
 export function reset5(g: Game) {
