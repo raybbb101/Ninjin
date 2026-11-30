@@ -114,6 +114,7 @@ function addCond(g: Game, e: Enemy, n: number) { e.cond = Math.min(3, e.cond + n
 // ---------- スキル ----------
 // mode: tap / hold（長押しが始まった）/ release（長押しを離した）
 export function skill(g: Game, m: Member, mode: "tap" | "hold" | "release") {
+  if (mode === "release") bus.emit("voice", "skill_release", m.id);
   const p = g.player, el = m.def.el;
   if (KIT_HOOKS.skill2?.(g, m, mode)) return;
   if (m.id === "mc") {

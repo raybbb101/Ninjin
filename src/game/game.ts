@@ -72,7 +72,7 @@ export class Game {
     if ((!S.pos.x && !S.pos.z) || !S.flags.v03) { S.pos = { x: START.x, y: heightAt(START.x, START.z), z: START.z }; S.flags.v03 = 1; }
     this.player = new PlayerActor(this.gfx.scene, S.party[0]);
     this.player.pos.set(S.pos.x, heightAt(S.pos.x, S.pos.z), S.pos.z); this.player.stamMax = S.stamMax; this.player.stamina = S.stamMax;
-    this.player.onPlungeLand = () => KIT.plungeAttack(this, this.cur, this.player.fallStartY - this.player.pos.y); this.player.onDrown = () => this.wipe("溺れてしまった…");
+    this.player.onPlungeLand = () => { bus.emit("voice", "plunge", this.cur.id); KIT.plungeAttack(this, this.cur, this.player.fallStartY - this.player.pos.y); }; this.player.onDrown = () => this.wipe("溺れてしまった…");
     this.camYaw = 0; this.player.face = Math.PI; this.camT.copy(this.player.pos);
     this.buildParty();
     for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff3a3a, transparent: true, opacity: 0.6, depthWrite: false })); m.visible = false; m.renderOrder = 3; this.gfx.scene.add(m); this.telePool.push(m); }
@@ -242,9 +242,17 @@ export class Game {
     if (impact > poise && from && p.mode === "ground") { const d = p.pos.clone().sub(from).setY(0); if (d.lengthSq() < 0.01) d.set(0, 0, 1); d.normalize(); p.pos.addScaledVector(d, 0.6 + impact * 0.25); p.collide(); this.staggerT = 0.45; p.hurtT = 0.45; this.atkT = 0; this.aiming = false; if (KIT.K.ch) KIT.K.ch.t = 9; }
     if (m.id === "ren" && m.cOn(4) && m.hp < m.st.hp * 0.2 && m.hp > 0 && (m.st2.c4cd || 0) < this.now) { m.st2.c4cd = this.now + 60; this.addShieldAbs(m.st.hp * 0.3, 20); this.shieldEl = "frost"; this.label(p.pos, "とっておきの策", "#9ae8ff"); }
     if (m.hp <= 0) this.memberDown();
+    else this.hurtVoice(m, dmg, this.staggerT > 0);
+  }
+  private lowHpVoiced = new Set<string>();
+  hurtVoice(m: Member, dmg: number, staggered: boolean) {
+    const frac = m.hp / m.st.hp;
+    if (frac > 0.5) this.lowHpVoiced.delete(m.id);
+    if (frac < 0.3 && !this.lowHpVoiced.has(m.id)) { this.lowHpVoiced.add(m.id); bus.emit("voice", "low_hp", m.id); return; }
+    bus.emit("voice", staggered || dmg > m.st.hp * 0.15 ? "hurt_heavy" : "hurt_light", m.id);
   }
   memberDown() {
-    const m = this.cur; if (KIT2.revive(this, m)) return; m.hp = 0; m.dead = true; bus.emit("toast", `${m.def.name}が倒れた`);
+    const m = this.cur; if (KIT2.revive(this, m)) return; m.hp = 0; m.dead = true; bus.emit("toast", `${m.def.name}が倒れた`); bus.emit("voice", "down", m.id); this.lowHpVoiced.delete(m.id);
     const next = this.members.findIndex((x) => !x.dead);
     if (next < 0) { this.wipe("全員倒れてしまった…"); return; }
     this.switchTo(next, true);
@@ -550,16 +558,17 @@ export class Game {
     KIT2.swapOut(this, this.cur); KIT3.swapOut3(this, this.cur);
     this.active = i; this.switchCd = 1; this.player.setChar(this.cur.id); this.fxAt("hit-spark", this.player.pos.clone().setY(this.player.pos.y + 1), this.cur.def.el, 1.2); bus.emit("party");
     KIT.swapIn(this, this.cur);
+    bus.emit("voice", "switch_in", this.cur.id);
   }
   tryE(mode: "tap" | "hold") {
     const m = this.cur; if (KIT.KIT_HOOKS.freeE?.(this, m, mode)) return;
     if (m.charges <= 0 || this.player.mode === "climb" || this.player.mode === "swim" || this.player.mode === "dash" || this.staggerT > 0) return;
     m.charges--; if (m.cdE <= 0) m.cdE = m.eCd(mode === "hold"); this.atkT = mode === "hold" ? 0.15 : 0.35; this.atkFrameT = 0.35; this.aiming = false;
-    KIT.skill(this, m, mode); bus.emit("sfx", "skill");
+    KIT.skill(this, m, mode); bus.emit("sfx", "skill"); bus.emit("voice", mode === "hold" ? "skill_hold" : "skill", m.id);
   }
   tryQ() {
     const m = this.cur; if (m.energy < m.maxEnergy || ["climb", "swim", "dash", "glide"].includes(this.player.mode)) return;
-    m.energy = 0; this.burstLock = 0.8; this.atkT = 0.6; this.atkFrameT = 0.6; this.player.invuln = 1; this.aiming = false; bus.emit("burst", m.id);
+    m.energy = 0; this.burstLock = 0.8; this.atkT = 0.6; this.atkFrameT = 0.6; this.player.invuln = 1; this.aiming = false; bus.emit("burst", m.id); bus.emit("voice", "burst", m.id);
     KIT.burst(this, m);
   }
   update(dt: number) {
@@ -578,7 +587,7 @@ export class Game {
     if (this.dialogOpen || this.paused) { mx = mz = 0; }
     // 回避とダッシュ：短く押すと回避、少し長押しすると離しても走り続ける
     if (I.dodge && !locked && KIT.KIT_HOOKS.dodge?.(this)) I.dodge = false;
-    if (I.dodge) { I.dodge = false; if (!locked && p.mode === "ground" && this.dodgeT <= 0 && p.spendStam(18 * p.stamMul.sprint)) { const l = Math.hypot(mx, mz), dx = l > 0.1 ? mx / l : Math.sin(p.face), dz = l > 0.1 ? mz / l : Math.cos(p.face); p.dash(dx, dz, 4.2, 0.24); p.invuln = Math.max(p.invuln, 0.32); this.dodgeT = 0.35; this.atkT = 0; this.aiming = false; this.fxAt("poof", p.pos, "smoke", 0.4); this.holdSprintT = 0; } }
+    if (I.dodge) { I.dodge = false; if (!locked && p.mode === "ground" && this.dodgeT <= 0 && p.spendStam(18 * p.stamMul.sprint)) { const l = Math.hypot(mx, mz), dx = l > 0.1 ? mx / l : Math.sin(p.face), dz = l > 0.1 ? mz / l : Math.cos(p.face); p.dash(dx, dz, 4.2, 0.24); p.invuln = Math.max(p.invuln, 0.32); this.dodgeT = 0.35; this.atkT = 0; this.aiming = false; this.fxAt("poof", p.pos, "smoke", 0.4); this.holdSprintT = 0; bus.emit("voice", "dodge", m.id); } }
     this.dodgeT -= dt; if (I.sprintHold) { this.holdSprintT += dt; if (this.holdSprintT > 0.22) this.sprintLatch = true; }
     const moving = Math.hypot(mx, mz) > 0.1; if (!moving || p.stamina <= 0 || this.atkT > 0) this.sprintLatch = false;
     if (this.staggerT > 0) { this.staggerT -= dt; mx = mz = 0; }
@@ -606,7 +615,7 @@ export class Game {
         if (p.mode === "air" || p.mode === "glide") { if (p.pos.y - p.groundAt(p.pos.x, p.pos.z) > 1.2) p.mode = "plunge"; }
         else if (p.mode === "ground") { if (this.atkT > 0.08) this.atkQueued = true; else this.doAttack(false); }
       }
-      if (I.atkHold) { I.atkHold = false; if (p.mode === "ground" && this.atkT <= 0.1 && this.staggerT <= 0) { if (m.def.weapon === "bow") { this.aiming = true; this.aimT = 0; } else if (KIT2.noCA(this, m)) { this.doAttack(false); } else if (p.spendStam((KIT.KIT_HOOKS.caCost?.(this, m) ?? ({ catalyst: 50, claymore: 0, polearm: 25 } as Record<string, number>)[m.def.weapon] ?? 20))) { this.combo = 0; this.atkT = 0.55; this.atkFrameT = 0.55; KIT.chargedAttack(this, m); } } }
+      if (I.atkHold) { I.atkHold = false; if (p.mode === "ground" && this.atkT <= 0.1 && this.staggerT <= 0) { if (m.def.weapon === "bow") { this.aiming = true; this.aimT = 0; } else if (KIT2.noCA(this, m)) { this.doAttack(false); } else if (p.spendStam((KIT.KIT_HOOKS.caCost?.(this, m) ?? ({ catalyst: 50, claymore: 0, polearm: 25 } as Record<string, number>)[m.def.weapon] ?? 20))) { this.combo = 0; this.atkT = 0.55; this.atkFrameT = 0.55; KIT.chargedAttack(this, m); bus.emit("voice", "heavy", m.id); } } }
       if (I.atkRelease) { I.atkRelease = false; if (this.aiming) { this.aiming = false; this.atkT = 0.3; this.atkFrameT = 0.3; KIT.aimedShot(this, m, this.aimT); } }
       if (this.aiming) { this.aimT += dt; if (!I.atkHeld && this.aimT > 0.1) { this.aiming = false; KIT.aimedShot(this, m, this.aimT); } }
       if (I.eTap || I.eHold) { const h = I.eHold; I.eTap = I.eHold = false; this.tryE(h ? "hold" : "tap"); }
@@ -690,6 +699,7 @@ export class Game {
     const m = this.cur, n = KIT.naCount(m), step = this.combo % n, dur = KIT.NA_DUR[m.def.weapon] || KIT.NA_DUR.sword;
     this.atkT = (dur[step] || 0.35) / (1 + KIT2.atkSpd(this, m) + KIT3.atkSpd3(this, m) + KIT5.atkSpd5(this, m)); this.atkFrameT = this.atkT; this.comboT = this.atkT + 0.6; this.combo++;
     KIT.normalAttack(this, m, step);
+    bus.emit("voice", "attack", m.id);
   }
   render(dt: number) {
     const p = this.player, tint = this.gfx.tint;
